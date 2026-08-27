@@ -608,7 +608,7 @@ function formatWeekLabel(mondayStr){
   const d = new Date(mondayStr + 'T00:00:00');
   const end = new Date(d); end.setDate(end.getDate()+6);
   const dd = (x)=> x.getDate();
-  return `Week commencing ${dd(d)} ${MONTHS[d.getMonth()]} – ${dd(end)} ${MONTHS[end.getMonth()]}`;
+  return `WC ${dd(d)} ${MONTHS[d.getMonth()]} – ${dd(end)} ${MONTHS[end.getMonth()]}`;
 }
 
 // Returns array of ISO Monday date strings for every week from 1 May to 30 Sep of the given year.
