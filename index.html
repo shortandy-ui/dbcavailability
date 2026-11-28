@@ -8,35 +8,37 @@
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root{
-    --green-deep:#1F4029;
-    --green-mid:#2C5A3C;
-    --green-line:#3E7350;
-    --cream:#F6F2E7;
-    --cream-2:#EFE9D8;
-    --gold:#BE9A32;
-    --navy:#1B2A41;
-    --brick:#9C4530;
-    --ink:#22301D;
-    --ink-soft:#5B6455;
+    /* Club colours: navy and yellow */
+    --navy-deep:#13265C;
+    --navy-mid:#1E3A8A;
+    --navy-line:#2D4FA6;
+    --yellow:#FFD100;
+    --yellow-soft:#FFF5C2;
+    --bg:#F2F5FB;
+    --bg-2:#E6ECF8;
+    --navy:#13265C;
+    --brick:#C0392B;   /* Not available / warnings */
+    --ok:#1E8E4E;      /* Available */
+    --ink:#18213D;
+    --ink-soft:#56607A;
     --radius:10px;
-    --shadow:0 2px 10px rgba(31,64,41,0.08);
+    --shadow:0 2px 10px rgba(19,38,92,0.10);
   }
   *{box-sizing:border-box;}
   body{
     margin:0;
-    background:var(--cream);
+    background:var(--bg);
     color:var(--ink);
     font-family:'Inter',sans-serif;
     min-height:100vh;
   }
   .lane-rule{
     height:6px;
-    background:repeating-linear-gradient(90deg,var(--green-mid) 0 22px, var(--gold) 22px 26px, var(--green-deep) 26px 48px);
-    opacity:0.85;
+    background:repeating-linear-gradient(90deg,var(--yellow) 0 26px, var(--navy-mid) 26px 30px);
   }
   header.site-header{
-    background:var(--green-deep);
-    color:var(--cream);
+    background:linear-gradient(135deg, var(--navy-deep) 0%, var(--navy-mid) 100%);
+    color:#fff;
     padding:22px 24px 18px;
   }
   .header-row{
@@ -66,11 +68,13 @@
     letter-spacing:0.2px;
     margin:0;
   }
-  .club-title .accent{color:var(--gold);}
+  .club-title .accent{color:var(--yellow);}
   .season-badge{
     font-size:13px;
-    color:var(--cream-2);
-    border:1px solid rgba(246,242,231,0.35);
+    font-weight:700;
+    color:var(--navy-deep);
+    background:var(--yellow);
+    border:1px solid var(--yellow);
     border-radius:999px;
     padding:4px 12px;
   }
@@ -83,18 +87,18 @@
   nav.tabs button{
     background:transparent;
     border:none;
-    color:var(--cream-2);
+    color:#fff;
     font-family:'Inter',sans-serif;
     font-weight:600;
     font-size:14px;
     padding:9px 14px;
     border-radius:8px 8px 0 0;
     cursor:pointer;
-    opacity:0.75;
+    opacity:0.8;
   }
   nav.tabs button.active{
-    background:var(--cream);
-    color:var(--green-deep);
+    background:var(--yellow);
+    color:var(--navy-deep);
     opacity:1;
   }
   main{
@@ -108,14 +112,14 @@
     box-shadow:var(--shadow);
     padding:18px 20px;
     margin-bottom:16px;
-    border:1px solid #E6E0CC;
+    border:1px solid #DCE3F2;
   }
   .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
   select,input[type=text],input[type=date],input[type=time],input[type=password]{
     font-family:'Inter',sans-serif;
     font-size:14px;
     padding:8px 10px;
-    border:1px solid #D5CDB2;
+    border:1px solid #C9D3EA;
     border-radius:7px;
     background:#fff;
     color:var(--ink);
@@ -129,30 +133,31 @@
     border:none;
     cursor:pointer;
   }
-  button.btn-primary{background:var(--green-mid);color:#fff;}
-  button.btn-primary:hover{background:var(--green-deep);}
-  button.btn-ghost{background:transparent;color:var(--green-deep);border:1px solid var(--green-mid);}
+  button.btn-primary{background:var(--navy-mid);color:#fff;}
+  button.btn-primary:hover{background:var(--navy-deep);}
+  button.btn-ghost{background:transparent;color:var(--navy-deep);border:1px solid var(--navy-mid);}
   button.btn-danger{background:transparent;color:var(--brick);border:1px solid var(--brick);}
-  button.btn-gold{background:var(--gold);color:var(--navy);}
+  button.btn-gold{background:var(--yellow);color:var(--navy);}
+  button.btn-gold:hover{background:#F2C200;}
   .team-chip{
     padding:6px 14px;
     border-radius:999px;
-    border:1px solid var(--green-mid);
+    border:1px solid var(--navy-mid);
     background:#fff;
-    color:var(--green-deep);
+    color:var(--navy-deep);
     font-weight:600;
     font-size:13px;
     cursor:pointer;
   }
-  .team-chip.active{background:var(--green-mid);color:#fff;}
+  .team-chip.active{background:var(--navy-mid);color:#fff;}
   .month-label{
     font-family:'Fraunces',serif;
     font-size:20px;
     font-weight:600;
-    color:var(--green-deep);
+    color:var(--navy-deep);
     margin:26px 0 10px;
     padding-bottom:6px;
-    border-bottom:2px solid var(--green-line);
+    border-bottom:3px solid var(--yellow);
   }
   .fixture-card{
     display:grid;
@@ -163,12 +168,13 @@
   .fx-date{
     font-family:'Fraunces',serif;
     text-align:center;
-    background:var(--cream-2);
+    background:var(--navy-deep);
+    color:#fff;
     border-radius:8px;
     padding:8px 4px;
   }
-  .fx-date .d{font-size:22px;font-weight:700;color:var(--green-deep);line-height:1;}
-  .fx-date .m{font-size:12px;color:var(--ink-soft);text-transform:uppercase;letter-spacing:0.06em;}
+  .fx-date .d{font-size:22px;font-weight:700;color:var(--yellow);line-height:1;}
+  .fx-date .m{font-size:12px;color:#DCE3F2;text-transform:uppercase;letter-spacing:0.06em;}
   .fx-meta{display:flex;flex-direction:column;gap:3px;}
   .fx-opp{font-weight:700;font-size:16px;}
   .fx-sub{font-size:13px;color:var(--ink-soft);}
@@ -178,8 +184,8 @@
     font-weight:700;
     text-transform:uppercase;
     letter-spacing:0.05em;
-    color:var(--green-deep);
-    background:#E6EEDF;
+    color:var(--navy-deep);
+    background:var(--yellow);
     padding:2px 8px;
     border-radius:999px;
     width:fit-content;
@@ -190,7 +196,7 @@
     border:1.5px solid var(--ink-soft);
     margin-right:5px;
   }
-  .wood.avail{background:var(--green-mid);border-color:var(--green-mid);}
+  .wood.avail{background:var(--ok);border-color:var(--ok);}
   .wood.unavail{background:var(--brick);border-color:var(--brick);}
   .avail-list{font-size:12.5px;color:var(--ink-soft);margin-top:6px;line-height:1.7;}
   .toggle-group{display:flex;gap:6px;}
@@ -199,7 +205,7 @@
     font-weight:600;
     padding:6px 10px;
     border-radius:7px;
-    border:1.5px solid #D5CDB2;
+    border:1.5px solid #C9D3EA;
     background:#fff;
     cursor:pointer;
     color:var(--ink-soft);
@@ -209,7 +215,7 @@
     text-align:center;
     white-space:nowrap;
   }
-  .toggle-btn.yes.on{background:var(--green-mid);border-color:var(--green-mid);color:#fff;}
+  .toggle-btn.yes.on{background:var(--ok);border-color:var(--ok);color:#fff;}
   .toggle-btn.no.on{background:var(--brick);border-color:var(--brick);color:#fff;}
   .who-select{width:170px;}
   .week-nav-btn{
@@ -231,7 +237,7 @@
     cursor:pointer;
     font-size:13px;
     font-weight:600;
-    color:var(--green-deep);
+    color:var(--navy-deep);
     list-style:none;
   }
   details.roster-toggle summary::-webkit-details-marker{display:none;}
@@ -242,7 +248,7 @@
     display:flex;justify-content:space-between;align-items:center;
     gap:8px;
     min-height:36px;
-    padding:4px 8px;border-radius:6px;background:var(--cream-2);
+    padding:4px 8px;border-radius:6px;background:var(--bg-2);
     font-size:13px;
   }
   .roster-row > span{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;}
@@ -252,22 +258,22 @@
     font-family:'Inter',sans-serif;font-weight:600;font-size:14px;
     padding:8px 14px;border-radius:7px;cursor:pointer;
   }
-  label.btn-primary{background:var(--green-mid);color:#fff;}
-  label.btn-primary:hover{background:var(--green-deep);}
+  label.btn-primary{background:var(--navy-mid);color:#fff;}
+  label.btn-primary:hover{background:var(--navy-deep);}
   button.btn:disabled{opacity:0.55;cursor:default;}
   .guest-list-row{font-size:13px;padding:4px 8px;color:var(--ink-soft);}
-  h2.section-h{font-family:'Fraunces',serif;color:var(--green-deep);font-size:19px;margin:0 0 12px;}
+  h2.section-h{font-family:'Fraunces',serif;color:var(--navy-deep);font-size:19px;margin:0 0 12px;}
   .empty-note{color:var(--ink-soft);font-size:14px;padding:20px 0;text-align:center;}
   table.grid-table{width:100%;border-collapse:collapse;font-size:12.5px;}
-  table.grid-table th, table.grid-table td{border:1px solid #E6E0CC;padding:6px 8px;text-align:center;}
-  table.grid-table th{background:var(--cream-2);font-family:'Inter',sans-serif;}
-  table.grid-table td.name-cell{text-align:left;font-weight:600;background:var(--cream-2);}
+  table.grid-table th, table.grid-table td{border:1px solid #DCE3F2;padding:6px 8px;text-align:center;}
+  table.grid-table th{background:var(--bg-2);font-family:'Inter',sans-serif;}
+  table.grid-table td.name-cell{text-align:left;font-weight:600;background:var(--bg-2);}
   .small-note{font-size:12px;color:var(--ink-soft);margin-top:4px;}
   .field-label{font-size:12px;font-weight:600;color:var(--ink-soft);display:block;margin-bottom:3px;}
   .field{display:flex;flex-direction:column;}
   .admin-list-item{
     display:flex;justify-content:space-between;align-items:center;
-    padding:8px 0;border-bottom:1px solid #EFE9D8;
+    padding:8px 0;border-bottom:1px solid #E6ECF8;
   }
   @media (max-width:600px){
     .fixture-card{grid-template-columns:70px 1fr;}
@@ -313,7 +319,7 @@
         <span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:11px;height:11px;border-radius:3px;background:#FDF6D3;border:1.5px solid #E0C43A;display:inline-block;"></span>East Herts G</span>
         <span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:11px;height:11px;border-radius:3px;background:#FBEAF1;border:1.5px solid #DE9EBB;display:inline-block;"></span>Ladies Shield</span>
         <span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:11px;height:11px;border-radius:3px;background:#EDEDED;border:1.5px solid #AFAFAF;display:inline-block;"></span>WHBL</span>
-        <span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:11px;height:11px;border-radius:3px;background:#FFFFFF;border:1.5px solid #D5CDB2;display:inline-block;"></span>Friendly/SDMBL</span>
+        <span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:11px;height:11px;border-radius:3px;background:#FFFFFF;border:1.5px solid #C9D3EA;display:inline-block;"></span>Friendly/SDMBL</span>
       </div>
     </div>
 
@@ -545,7 +551,7 @@
             <button class="btn btn-ghost" id="seasonResetCancelBtn" type="button">Cancel</button>
           </div>
         </div>
-        <div class="small-note" id="seasonResetMsg" style="margin-top:8px;color:var(--green-deep);"></div>
+        <div class="small-note" id="seasonResetMsg" style="margin-top:8px;color:var(--navy-deep);"></div>
       </div>
     </div>
   </section>
@@ -726,7 +732,7 @@ document.getElementById('saveSeasonYearBtn').addEventListener('click', async ()=
   }
   state.seasonYear = val;
   renderSeasonYear();
-  msg.style.color = 'var(--green-deep)';
+  msg.style.color = 'var(--navy-deep)';
   msg.textContent = val ? `Saved — the main screen now shows "Season ${val}".` : 'Saved — the season is now hidden.';
 });
 function escapeHtml(s){ const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
@@ -749,11 +755,11 @@ const TEAM_COLORS = {
   "East Herts B": { bg:"#EAF3FB", border:"#7FAFD6" },              // light blue
   "East Herts G": { bg:"#FDF6D3", border:"#E0C43A" },              // yellow
   "North Herts Ladies Shield": { bg:"#FBEAF1", border:"#DE9EBB" }, // pink
-  "Friendly/SDMBL": { bg:"#FFFFFF", border:"#D5CDB2" },              // white
+  "Friendly/SDMBL": { bg:"#FFFFFF", border:"#C9D3EA" },              // white
   "WHBL": { bg:"#EDEDED", border:"#AFAFAF" }                       // grey
 };
 function teamColor(teamName){
-  return TEAM_COLORS[teamName] || { bg:"#fff", border:"#E6E0CC" };
+  return TEAM_COLORS[teamName] || { bg:"#fff", border:"#DCE3F2" };
 }
 
 // ---------- Availability view ----------
@@ -1485,7 +1491,7 @@ function renderGridTable(){
       const teamFixtures = weekFixtures.filter(f=>f.teamId===tid);
       const col = teamColor(team ? team.name : '');
 
-      html += `<div style="font-weight:600;color:var(--green-deep);margin:10px 0 4px;">${escapeHtml(team?team.name:'')}</div>`;
+      html += `<div style="font-weight:600;color:var(--navy-deep);margin:10px 0 4px;">${escapeHtml(team?team.name:'')}</div>`;
 
       teamFixtures.forEach(f=>{
         const guests = state.guestAvailability[f.id] || {};
@@ -1526,7 +1532,7 @@ document.getElementById('changePlayerPasswordBtn').addEventListener('click', asy
   }
   state.playerAuth = newAuth;
   input.value = '';
-  msgEl.style.color = 'var(--green-deep)';
+  msgEl.style.color = 'var(--navy-deep)';
   msgEl.textContent = `Players' password changed to "${val}". Players will need to enter the new password.`;
 });
 
@@ -1542,7 +1548,7 @@ document.getElementById('changePasswordBtn').addEventListener('click', async ()=
   if(adminSlot === '1') state.auth.p1 = hash; else state.auth.p2 = hash;
   await saveShared('admin-auth', state.auth);
   document.getElementById('newPasswordInput').value = '';
-  msgEl.style.color = 'var(--green-deep)';
+  msgEl.style.color = 'var(--navy-deep)';
   msgEl.textContent = 'Password updated.';
 });
 
@@ -1574,7 +1580,7 @@ document.getElementById('seasonResetConfirmBtn').addEventListener('click', async
     document.getElementById('seasonResetMsg').textContent = "Couldn't save a safety backup, so nothing has been deleted. Please try again.";
     return;
   }
-  document.getElementById('seasonResetMsg').style.color = 'var(--green-deep)';
+  document.getElementById('seasonResetMsg').style.color = 'var(--navy-deep)';
   state.fixtures = [];
   state.availability = {};
   state.guestAvailability = {};
@@ -1606,7 +1612,7 @@ function formatBackupTime(ts){
 
 function setBackupMsg(text, isError){
   const el = document.getElementById('backupMsg');
-  el.style.color = isError ? 'var(--brick)' : 'var(--green-deep)';
+  el.style.color = isError ? 'var(--brick)' : 'var(--navy-deep)';
   el.textContent = text;
 }
 
@@ -2022,7 +2028,7 @@ function buildClubLayoutRows(rows, fileName){
 
 function setImportMsg(text, isError){
   const el = document.getElementById('importMsg');
-  el.style.color = isError ? 'var(--brick)' : 'var(--green-deep)';
+  el.style.color = isError ? 'var(--brick)' : 'var(--navy-deep)';
   el.textContent = text;
 }
 
@@ -2036,7 +2042,7 @@ function renderImportPreview(){
   const skipped = rows.filter(r=>r.skip);
   const fmtDate = (d)=>{ if(!d) return ''; const x = new Date(d+'T00:00:00'); return x.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}); };
   let html = `<div class="small-note" style="margin-bottom:8px;font-size:13px;">
-    <b style="color:var(--green-deep);">${good.length} ready to add</b>
+    <b style="color:var(--ok);">${good.length} ready to add</b>
     ${dups.length ? ` · ${dups.length} already exist${dups.length===1?'s':''} or ${dups.length===1?'is':'are'} repeated (will be skipped)` : ''}
     ${skipped.length ? ` · ${skipped.length} note${skipped.length!==1?'s':''} / lines not needed (skipped)` : ''}
     ${bad.length ? ` · <b style="color:var(--brick);">${bad.length} with problems (will be skipped — fix them in the spreadsheet and upload again)</b>` : ''}
@@ -2047,9 +2053,9 @@ function renderImportPreview(){
     const status = r.skip ? `<span style="color:var(--ink-soft);">Skipped: ${escapeHtml(r.skip)}</span>`
       : r.problems.length ? `<span style="color:var(--brick);">${r.problems.map(escapeHtml).join('<br>')}</span>`
       : r.duplicate ? '<span style="color:var(--ink-soft);">Already exists</span>'
-      : '<span style="color:var(--green-mid);font-weight:600;">OK</span>';
-    const bg = r.skip || r.duplicate ? 'background:#F3F1EA;color:var(--ink-soft);' : r.problems.length ? 'background:#FBEDEA;' : '';
-    html += `<tr style="${bg}"><td>${r.rowNum}</td><td>${r.team?escapeHtml(r.team.name)+(r.team.isNew?' <span style="color:var(--gold);font-weight:700;">(new)</span>':''):escapeHtml(r.teamRaw)}</td><td>${fmtDate(r.date)}</td><td>${r.time}</td><td>${escapeHtml(r.opponent)}</td><td>${escapeHtml(r.league)}</td><td>${escapeHtml(r.format)}</td><td>${escapeHtml(r.venue)}</td><td>${escapeHtml(r.dress)}</td>${hasComments?`<td style="text-align:left;">${escapeHtml(r.comments)}</td>`:''}<td style="text-align:left;">${status}</td></tr>`;
+      : '<span style="color:var(--ok);font-weight:600;">OK</span>';
+    const bg = r.skip || r.duplicate ? 'background:#EEF1F7;color:var(--ink-soft);' : r.problems.length ? 'background:#FDECEA;' : '';
+    html += `<tr style="${bg}"><td>${r.rowNum}</td><td>${r.team?escapeHtml(r.team.name)+(r.team.isNew?' <span style="color:var(--yellow);font-weight:700;">(new)</span>':''):escapeHtml(r.teamRaw)}</td><td>${fmtDate(r.date)}</td><td>${r.time}</td><td>${escapeHtml(r.opponent)}</td><td>${escapeHtml(r.league)}</td><td>${escapeHtml(r.format)}</td><td>${escapeHtml(r.venue)}</td><td>${escapeHtml(r.dress)}</td>${hasComments?`<td style="text-align:left;">${escapeHtml(r.comments)}</td>`:''}<td style="text-align:left;">${status}</td></tr>`;
   });
   html += `</tbody></table>`;
   html += `<div class="row" style="margin-top:10px;">
