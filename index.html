@@ -791,40 +791,7 @@ function formatWeekLabel(mondayStr){
   const d = new Date(mondayStr + 'T00:00:00');
   const end = new Date(d); end.setDate(end.getDate()+6);
   const dd = (x)=> x.getDate();
-  return `WC ${dd(d)} ${MONTHS[d.getMonth()]} – ${dd(end)} ${MONTHS[end.getMonth()]} ${end.getFullYear()}`;
-}
-
-// Summer = April to September. Winter = October to March, which spans two
-// years, so the indoor matches in Jan-Mar 2027 belong to "Winter 2026/27".
-function seasonGroupLabel(mondayStr){
-  const d = new Date(mondayStr + 'T00:00:00');
-  const m = d.getMonth(), y = d.getFullYear();
-  if(m >= 3 && m <= 8) return 'Summer ' + y;
-  const startYear = m >= 9 ? y : y - 1;
-  return `Winter ${startYear}/${String(startYear + 1).slice(-2)}`;
-}
-
-// Fills a week dropdown: "All weeks", then the weeks under Summer / Winter headings.
-function fillWeekOptions(sel, weeks){
-  sel.innerHTML = '';
-  const allOpt = document.createElement('option');
-  allOpt.value = ''; allOpt.textContent = 'All weeks';
-  sel.appendChild(allOpt);
-  let group = null, groupLabel = null;
-  weeks.forEach(w=>{
-    const label = seasonGroupLabel(w);
-    if(label !== groupLabel){
-      group = document.createElement('optgroup');
-      group.label = label;
-      sel.appendChild(group);
-      groupLabel = label;
-    }
-    const count = state.fixtures.filter(f=>weekCommencing(f.date)===w).length;
-    const o = document.createElement('option');
-    o.value = w;
-    o.textContent = formatWeekLabel(w) + (count ? ` — ${count} fixture${count>1?'s':''}` : '');
-    group.appendChild(o);
-  });
+  return `WC ${dd(d)} ${MONTHS[d.getMonth()]} – ${dd(end)} ${MONTHS[end.getMonth()]}`;
 }
 
 let selectedWeek = null; // ISO Monday date string, or '' for "All weeks"
@@ -841,7 +808,17 @@ function renderWeekSelect(){
   weekOptionsList = weeks;
 
   const prevValue = selectedWeek;
-  fillWeekOptions(sel, weeks);
+  sel.innerHTML = '';
+  const allOpt = document.createElement('option');
+  allOpt.value = ''; allOpt.textContent = 'All weeks';
+  sel.appendChild(allOpt);
+  weeks.forEach(w=>{
+    const count = state.fixtures.filter(f=>weekCommencing(f.date)===w).length;
+    const o = document.createElement('option');
+    o.value = w;
+    o.textContent = formatWeekLabel(w) + (count ? ` — ${count} fixture${count>1?'s':''}` : '');
+    sel.appendChild(o);
+  });
 
   // Default to the nearest upcoming (or current) week on first load.
   if(prevValue !== null && (prevValue === '' || weeks.includes(prevValue))){
@@ -1322,7 +1299,17 @@ function renderAdminWeekFilter(){
   const weeks = Object.keys(unionSet).sort();
 
   const prevValue = adminSelectedWeek;
-  fillWeekOptions(sel, weeks);
+  sel.innerHTML = '';
+  const allOpt = document.createElement('option');
+  allOpt.value = ''; allOpt.textContent = 'All weeks';
+  sel.appendChild(allOpt);
+  weeks.forEach(w=>{
+    const count = state.fixtures.filter(f=>weekCommencing(f.date)===w).length;
+    const o = document.createElement('option');
+    o.value = w;
+    o.textContent = formatWeekLabel(w) + (count ? ` — ${count} fixture${count>1?'s':''}` : '');
+    sel.appendChild(o);
+  });
   if(prevValue === '' || (prevValue && weeks.includes(prevValue))){
     adminSelectedWeek = prevValue;
   } else {
