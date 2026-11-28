@@ -120,6 +120,14 @@ A preview shows which rows will be added, which already exist, and which
 have problems, before anything is saved. "Download blank template" gives a
 ready-made CSV that opens in Excel.
 
+It also reads the club's printed fixture-card layout directly (month
+headings, then Day | Date | Opponent | H/A | Time | Format | Kit | League).
+Only actual matches are imported (a named opponent and a league/friendly);
+club events, notes, byes and knockout rounds without an opponent are
+skipped. The team comes from the League column (EHBL Div … B/G → East Herts
+B/G, WHBL → WHBL, NHWBA → North Herts Ladies Shield, SDMBL/Friendly/Tour →
+Friendly/SDMBL, County League → County League, created if needed).
+
 ## Notes
 
 - Large values (a full season's availability, or a backup) are split into

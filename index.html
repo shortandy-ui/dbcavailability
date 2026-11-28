@@ -648,8 +648,8 @@ async function loadAll(){
 
   if(freshInstall && state.fixtures.length === 0){
     const findTeamId = (name) => { const t = state.teams.find(t=>t.name===name); return t ? t.id : null; };
-    const monday = weekCommencing(new Date().toISOString().slice(0,10));
-    const addDays = (n) => { const d = new Date(monday+'T00:00:00'); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); };
+    const monday = weekCommencing(isoLocal(new Date()));
+    const addDays = (n) => { const d = new Date(monday+'T00:00:00'); d.setDate(d.getDate()+n); return isoLocal(d); };
     const sampleFixtures = [
       { teamName:"East Herts B", date:addDays(1), time:"18:00", opponent:"Riverside BC", league:"East Herts", format:"Mens Triples", venue:"Home", dress:"Greys" },
       { teamName:"East Herts G", date:addDays(2), time:"18:00", opponent:"Sawbridgeworth Red", league:"East Herts", format:"Mens Rinks", venue:"Away", dress:"Greys" },
@@ -706,13 +706,19 @@ function fixtureDateParts(dateStr){
   return { day: d.getDate(), month: MONTHS[d.getMonth()], sortKey: dateStr, monthKey: d.getFullYear()+'-'+d.getMonth() };
 }
 
+// Formats a date as YYYY-MM-DD using UK local time. (toISOString() uses UTC, which
+// is an hour behind during British Summer Time and turned Mondays into Sundays.)
+function isoLocal(d){
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+
 // Returns the ISO date string (YYYY-MM-DD) of the Monday that starts the week containing dateStr.
 function weekCommencing(dateStr){
   const d = new Date(dateStr + 'T00:00:00');
   const day = d.getDay(); // 0=Sun..6=Sat
   const diff = (day === 0) ? -6 : (1 - day); // shift back to Monday
   d.setDate(d.getDate() + diff);
-  return d.toISOString().slice(0,10);
+  return isoLocal(d);
 }
 function formatWeekLabel(mondayStr){
   const d = new Date(mondayStr + 'T00:00:00');
@@ -730,7 +736,7 @@ function seasonMondays(year){
   d.setDate(d.getDate() + diff);
   const seasonEnd = new Date(year, 8, 30); // 30 Sep
   while(d <= seasonEnd){
-    mondays.push(d.toISOString().slice(0,10));
+    mondays.push(isoLocal(d));
     d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7);
   }
   return mondays;
@@ -766,7 +772,7 @@ function renderWeekSelect(){
   if(prevValue !== null && (prevValue === '' || weeks.includes(prevValue))){
     selectedWeek = prevValue;
   } else if(weeks.length){
-    const todayMonday = weekCommencing(new Date().toISOString().slice(0,10));
+    const todayMonday = weekCommencing(isoLocal(new Date()));
     const upcoming = weeks.find(w => w >= todayMonday);
     selectedWeek = upcoming || weeks[weeks.length-1];
   } else {
@@ -874,6 +880,8 @@ function renderFixtures(){
 
     const weekdayName = new Date(f.date+'T00:00:00').toLocaleDateString('en-GB',{weekday:'short'});
     const isFriendly = f.league === 'Friendly';
+    // Anyone can type their name for friendlies, and for any fixture whose team has no player list (e.g. club events).
+    const openToAll = isFriendly || roster.length === 0;
 
     const rosterRowsHtml = roster.map(p=>{
       const s = statusFor(f.id, p.id);
@@ -889,25 +897,25 @@ function renderFixtures(){
     card.innerHTML = `
       <div class="fx-date"><div class="d">${parts.day}</div><div class="m">${weekdayName} ${parts.month}</div></div>
       <div class="fx-meta" style="grid-column:2 / -1;">
-        <div class="fx-opp">vs ${escapeHtml(f.opponent)}</div>
+        <div class="fx-opp">${f.event ? '' : 'vs '}${escapeHtml(f.opponent)}</div>
         <div class="fx-sub">${team ? escapeHtml(team.name) : ''} · ${f.time || 'time TBC'} · ${escapeHtml(f.venue||'')}${f.league?(' · '+escapeHtml(f.league)):''}${f.dress?(' · '+escapeHtml(f.dress)):''}</div>
-        <span class="fx-format">${escapeHtml(f.format)}</span>
+        ${f.format ? `<span class="fx-format">${escapeHtml(f.format)}</span>` : ''}
         ${f.comments ? `<div class="small-note" style="margin-top:4px;font-style:italic;">${escapeHtml(f.comments)}</div>` : ''}
         <div class="avail-list">
           ${availNames.length? '<span class="wood avail"></span>Available: '+availNames.map(escapeHtml).join(', ') : '<span class="wood avail"></span>Available: none yet'}
           <br>${unavailNames.length? '<span class="wood unavail"></span>Not available: '+unavailNames.map(escapeHtml).join(', ') : ''}
         </div>
-        <details class="roster-toggle">
+        ${roster.length ? `<details class="roster-toggle">
           <summary>Mark availability (${roster.length} player${roster.length!==1?'s':''})</summary>
-          <div class="roster-rows">${rosterRowsHtml || '<div class="guest-list-row">No players on this roster yet — an admin can add them.</div>'}</div>
-        </details>
-        ${isFriendly ? `
+          <div class="roster-rows">${rosterRowsHtml}</div>
+        </details>` : ''}
+        ${openToAll ? `
         <div class="row" style="margin-top:8px;" data-guest-fixture="${f.id}">
-          <input type="text" class="guest-name-input" placeholder="Not on the list? Type your name" style="width:170px;">
+          <input type="text" class="guest-name-input" placeholder="${roster.length ? 'Not on the list? Type your name' : 'Type your name'}" style="width:170px;">
           <button type="button" class="toggle-btn yes guest-yes-btn">Available</button>
           <button type="button" class="toggle-btn no guest-no-btn">Not available</button>
         </div>
-        <div class="small-note" style="margin-top:2px;">Friendly match — open to any club member, not just the ${team?escapeHtml(team.name):'team'} roster.</div>
+        <div class="small-note" style="margin-top:2px;">${roster.length ? `Friendly match — open to any club member, not just the ${team?escapeHtml(team.name):'team'} roster.` : 'Open to any club member.'}</div>
         ` : ''}
       </div>
     `;
@@ -1764,6 +1772,158 @@ function buildImportRows(rows){
   return { rows: out };
 }
 
+// ---------- Club fixture-card layout ----------
+// Reads the club's printed fixture list: month heading rows (e.g. "MAY" or
+// "JANUARY 2027"), then rows of Day | Date | Opponent/event | H/A | Time |
+// Format | Kit | League. Rows with no day/date belong to the date above.
+const MONTH_NAMES = ["january","february","march","april","may","june","july","august","september","october","november","december"];
+
+function clubMonthHeading(cell){
+  const m = String(cell==null?'':cell).trim().toLowerCase().match(/^([a-z]+)(?:\s+(\d{4}))?$/);
+  if(!m) return null;
+  const mi = MONTH_NAMES.indexOf(m[1]);
+  return mi === -1 ? null : { month: mi, year: m[2] ? +m[2] : null };
+}
+
+function looksLikeClubLayout(rows){
+  return rows.slice(0, 20).some(r=>r && clubMonthHeading(r[0]));
+}
+
+// 2.3 -> 14:30, 6 -> 18:00, 6.15 -> 18:15, 10 -> 10:00 (morning), "All day" -> ''.
+function clubTime(v){
+  if(v === '' || v == null) return { time:'' };
+  if(typeof v === 'number' || /^\d{1,2}(\.\d{1,2})?$/.test(String(v).trim())){
+    const s = String(v).trim();
+    const [hStr, mStr=''] = s.split('.');
+    let h = +hStr;
+    const mins = mStr.length === 1 ? +mStr * 10 : +(mStr || 0);
+    if(h >= 1 && h <= 9) h += 12; // afternoon/evening start times
+    if(h > 23 || mins > 59) return { error: true };
+    return { time: `${pad2(h)}:${pad2(mins)}` };
+  }
+  if(/all\s*day/i.test(String(v))) return { time:'', note:'All day' };
+  const t = parseImportTime(v);
+  return t === null ? { error: true } : { time: t };
+}
+
+// "2 Men T" -> Mens Triples (2 rinks); "4 Mxd R F" -> Mixed Rinks (4 rinks).
+function clubFormat(v){
+  const s = String(v==null?'':v).trim();
+  if(!s) return { format:'' };
+  const m = s.match(/^(\d+)\s+(men|mens|mxd|mixed|ladies|open)\s+(t|r)\b/i);
+  if(!m) return { format:'Other', note: s };
+  const who = { men:'Mens', mens:'Mens', mxd:'Mixed', mixed:'Mixed', ladies:'Ladies', open:'Open' }[m[2].toLowerCase()];
+  const type = m[3].toLowerCase() === 't' ? 'Triples' : 'Rinks';
+  return { format: `${who} ${type}`, note: `${m[1]} rink${m[1]==='1'?'':'s'}` };
+}
+
+// Works out the team and league from the League column.
+function clubTeamAndLeague(leagueText){
+  const l = String(leagueText==null?'':leagueText).trim();
+  const low = l.toLowerCase();
+  if(/^ehbl/.test(low)) return { team: /\bb$/.test(low) ? 'East Herts B' : /\bg$/.test(low) ? 'East Herts G' : 'Club Events', league:'East Herts' };
+  if(/^whbl/.test(low)) return { team:'WHBL', league:'WHBL' };
+  if(/^nhwba/.test(low)) return { team:'North Herts Ladies Shield', league:'NHWBA' };
+  if(low === 'sdmbl') return { team:'Friendly/SDMBL', league:'SDMBL' };
+  if(low === 'friendly') return { team:'Friendly/SDMBL', league:'Friendly' };
+  if(low === 'tour') return { team:'Friendly/SDMBL', league:'Friendly' };
+  if(/^(men'?s|mens) county/.test(low)) return { team:'County League', league:'Mens County League' };
+  if(/^(women'?s|ladies) county/.test(low)) return { team:'County League', league:'Ladies County League' };
+  if(/^ranson/.test(low)) return { team:'Ranson Cup', league:'Ranson Cup' };
+  if(/^cairns/.test(low)) return { team:'Cairns Cup', league:'Other' };
+  return { team:'Club Events', league:'Other' };
+}
+
+const clubVenue = (v)=>{
+  const n = norm(v);
+  if(n === 'h') return 'Home';
+  if(n === 'a') return 'Away';
+  if(n === 'h&a' || n === 'ha') return 'H&A';
+  return '';
+};
+const clubKit = (v)=>{ const n = norm(v); return n === 'g' ? 'Greys' : n === 'w' ? 'Whites' : ''; };
+
+function buildClubLayoutRows(rows, fileName){
+  // Season year: from the file name (e.g. "2026 Fixtures…"), else from a month heading, else this year.
+  const fileYear = (String(fileName).match(/(?:^|\D)(20\d{2})(?!\d)/)||[])[1];
+  const headingYear = rows.map(r=>r && clubMonthHeading(r[0])).find(h=>h && h.year);
+  let year = fileYear ? +fileYear : headingYear ? headingYear.year : new Date().getFullYear();
+  const seasonYear = year;
+  const yearSource = fileYear ? 'from the file name' : headingYear ? 'from the month headings' : 'this year (no year found in the file)';
+
+  const teamByName = {};
+  state.teams.forEach(t=>{ teamByName[norm(t.name)] = t; });
+  const newTeams = {};
+  const teamFor = (name)=>{
+    const k = norm(name);
+    if(teamByName[k]) return teamByName[k];
+    if(!newTeams[k]) newTeams[k] = { id:null, name, isNew:true };
+    return newTeams[k];
+  };
+  const existing = new Set(state.fixtures.map(f=>f.teamId+'|'+f.date+'|'+norm(f.opponent)));
+  const seen = new Set();
+
+  let month = null, lastMonth = null, day = null;
+  const out = [];
+  rows.forEach((r, i)=>{
+    if(!r || r.every(c=>String(c==null?'':c).trim()==='')) return;
+    const heading = clubMonthHeading(r[0]);
+    if(heading && r.slice(1).every(c=>String(c==null?'':c).trim()==='')){
+      if(heading.year) year = heading.year;
+      else if(lastMonth !== null && heading.month < lastMonth) year++; // e.g. December -> January
+      month = heading.month; lastMonth = heading.month; day = null;
+      return;
+    }
+    if(month === null) return; // title rows before the first month (e.g. "INDOOR FIXTURES")
+    const dateCell = r[1];
+    if(dateCell !== '' && dateCell != null && !isNaN(+dateCell)) day = Math.floor(+dateCell);
+    const name = String(r[2]==null?'':r[2]).trim();
+    const leagueText = String(r[7]==null?'':r[7]).trim();
+    const hasDetail = [r[3], r[4], r[5], r[6], r[7]].some(c=>String(c==null?'':c).trim()!=='');
+    if(!name && !leagueText) return; // blank date line (e.g. a free Sunday)
+
+    const base = { rowNum: i+1, teamRaw:'', team:null, date:null, time:'', opponent:name || 'TBC',
+      league:'', format:'', venue:'', dress:'', comments:'', problems:[], duplicate:false };
+    if(!hasDetail){ out.push({ ...base, skip:'Note only (no time, kit or league)', date: day ? validDate(year, month+1, day) : null }); return; }
+    // Only actual matches: a named opponent AND a league/friendly. Club events
+    // (Newcomers morning, Club Finals…), knockout rounds with no opponent yet and byes are skipped.
+    const skipDate = day ? validDate(year, month+1, day) : null;
+    if(!leagueText){ out.push({ ...base, skip:'Club event, not a match', date: skipDate }); return; }
+    if(!name){ out.push({ ...base, opponent: leagueText, skip:'No opponent yet (knockout round)', date: skipDate }); return; }
+    if(/^bye$/i.test(name)){ out.push({ ...base, skip:'Bye', date: skipDate }); return; }
+    if(/\sor\s/i.test(name)){ out.push({ ...base, skip:'Opponent not decided yet (knockout round)', date: skipDate }); return; }
+
+    const problems = [];
+    const date = day ? validDate(year, month+1, day) : null;
+    if(!date) problems.push('No date for this line');
+    const tl = clubTeamAndLeague(leagueText);
+    const team = teamFor(tl.team);
+    const t = clubTime(r[4]);
+    if(t.error) problems.push(`Time "${r[4]}" not recognised`);
+    const fm = clubFormat(r[5]);
+    let venue = clubVenue(r[3]);
+    if(!venue) venue = norm(leagueText) === 'tour' ? 'Away' : 'Other';
+    const notes = [];
+    // A knockout round with no opponent yet (e.g. "Ranson Cup 1st Rnd.") is shown under its own name.
+    const roundOnly = !name && !!leagueText;
+    if(leagueText && !roundOnly && !['friendly','sdmbl','nhwba'].includes(norm(leagueText))) notes.push(leagueText);
+    if(fm.note) notes.push(fm.note);
+    if(t.note) notes.push(t.note);
+    const isEvent = !leagueText || roundOnly; // club events like "Club Finals", or a knockout round
+
+    const row = { ...base, team, teamRaw: tl.team, date, time: t.time || '', opponent: name || leagueText,
+      league: tl.league, format: fm.format, venue, dress: clubKit(r[6]), comments: notes.join(' · '),
+      event: isEvent, problems };
+    if(!problems.length){
+      const k = (team.id || 'new:'+team.name)+'|'+date+'|'+norm(row.opponent);
+      if(existing.has(k) || seen.has(k)) row.duplicate = true; else seen.add(k);
+    }
+    out.push(row);
+  });
+  if(!out.length) return { error: 'No fixtures found in the file.' };
+  return { rows: out, newTeams: Object.values(newTeams).filter(t=>out.some(r=>r.team===t && !r.problems.length && !r.duplicate && !r.skip)).map(t=>t.name), year: seasonYear, yearSource };
+}
+
 function setImportMsg(text, isError){
   const el = document.getElementById('importMsg');
   el.style.color = isError ? 'var(--brick)' : 'var(--green-deep)';
@@ -1774,22 +1934,26 @@ function renderImportPreview(){
   const el = document.getElementById('importPreview');
   if(!pendingImport){ el.innerHTML = ''; return; }
   const rows = pendingImport;
-  const good = rows.filter(r=>!r.problems.length && !r.duplicate);
-  const bad = rows.filter(r=>r.problems.length);
-  const dups = rows.filter(r=>r.duplicate);
+  const good = rows.filter(r=>!r.skip && !r.problems.length && !r.duplicate);
+  const bad = rows.filter(r=>!r.skip && r.problems.length);
+  const dups = rows.filter(r=>!r.skip && r.duplicate);
+  const skipped = rows.filter(r=>r.skip);
   const fmtDate = (d)=>{ if(!d) return ''; const x = new Date(d+'T00:00:00'); return x.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}); };
   let html = `<div class="small-note" style="margin-bottom:8px;font-size:13px;">
     <b style="color:var(--green-deep);">${good.length} ready to add</b>
     ${dups.length ? ` · ${dups.length} already exist${dups.length===1?'s':''} or ${dups.length===1?'is':'are'} repeated (will be skipped)` : ''}
+    ${skipped.length ? ` · ${skipped.length} note${skipped.length!==1?'s':''} / lines not needed (skipped)` : ''}
     ${bad.length ? ` · <b style="color:var(--brick);">${bad.length} with problems (will be skipped — fix them in the spreadsheet and upload again)</b>` : ''}
   </div>`;
-  html += `<table class="grid-table"><thead><tr><th>Row</th><th>Team</th><th>Date</th><th>Time</th><th>Opposition</th><th>League</th><th>Format</th><th>H/A</th><th>Kit</th><th>Status</th></tr></thead><tbody>`;
+  const hasComments = rows.some(r=>r.comments);
+  html += `<table class="grid-table"><thead><tr><th>Row</th><th>Team</th><th>Date</th><th>Time</th><th>Opposition / event</th><th>League</th><th>Format</th><th>H/A</th><th>Kit</th>${hasComments?'<th>Comments</th>':''}<th>Status</th></tr></thead><tbody>`;
   rows.forEach(r=>{
-    const status = r.problems.length ? `<span style="color:var(--brick);">${r.problems.map(escapeHtml).join('<br>')}</span>`
+    const status = r.skip ? `<span style="color:var(--ink-soft);">Skipped: ${escapeHtml(r.skip)}</span>`
+      : r.problems.length ? `<span style="color:var(--brick);">${r.problems.map(escapeHtml).join('<br>')}</span>`
       : r.duplicate ? '<span style="color:var(--ink-soft);">Already exists</span>'
       : '<span style="color:var(--green-mid);font-weight:600;">OK</span>';
-    const bg = r.problems.length ? 'background:#FBEDEA;' : r.duplicate ? 'background:#F3F1EA;color:var(--ink-soft);' : '';
-    html += `<tr style="${bg}"><td>${r.rowNum}</td><td>${escapeHtml(r.team?r.team.name:r.teamRaw)}</td><td>${fmtDate(r.date)}</td><td>${r.time}</td><td>${escapeHtml(r.opponent)}</td><td>${escapeHtml(r.league)}</td><td>${escapeHtml(r.format)}</td><td>${escapeHtml(r.venue)}</td><td>${escapeHtml(r.dress)}</td><td style="text-align:left;">${status}</td></tr>`;
+    const bg = r.skip || r.duplicate ? 'background:#F3F1EA;color:var(--ink-soft);' : r.problems.length ? 'background:#FBEDEA;' : '';
+    html += `<tr style="${bg}"><td>${r.rowNum}</td><td>${r.team?escapeHtml(r.team.name)+(r.team.isNew?' <span style="color:var(--gold);font-weight:700;">(new)</span>':''):escapeHtml(r.teamRaw)}</td><td>${fmtDate(r.date)}</td><td>${r.time}</td><td>${escapeHtml(r.opponent)}</td><td>${escapeHtml(r.league)}</td><td>${escapeHtml(r.format)}</td><td>${escapeHtml(r.venue)}</td><td>${escapeHtml(r.dress)}</td>${hasComments?`<td style="text-align:left;">${escapeHtml(r.comments)}</td>`:''}<td style="text-align:left;">${status}</td></tr>`;
   });
   html += `</tbody></table>`;
   html += `<div class="row" style="margin-top:10px;">
@@ -1811,10 +1975,19 @@ document.getElementById('importFileInput').addEventListener('change', async (e)=
   pendingImport = null; renderImportPreview();
   setImportMsg('Reading ' + file.name + '…');
   try{
-    const result = buildImportRows(await readSpreadsheetRows(file));
+    const sheetRows = await readSpreadsheetRows(file);
+    let result = buildImportRows(sheetRows);
+    let clubInfo = '';
+    if(result.error && looksLikeClubLayout(sheetRows)){
+      result = buildClubLayoutRows(sheetRows, file.name);
+      if(!result.error){
+        clubInfo = ` Read as the club fixture-card layout, season ${result.year} (${result.yearSource}).`;
+        if(result.newTeams.length) clubInfo += ` New team${result.newTeams.length>1?'s':''} will be created: ${result.newTeams.join(', ')}.`;
+      }
+    }
     if(result.error){ setImportMsg(result.error, true); return; }
     pendingImport = result.rows;
-    setImportMsg('Check the preview below, then click Add to save.');
+    setImportMsg('Check the preview below, then click Add to save.' + clubInfo);
     renderImportPreview();
   }catch(err){
     console.error(err);
@@ -1823,15 +1996,32 @@ document.getElementById('importFileInput').addEventListener('change', async (e)=
 });
 
 async function confirmImport(btn){
-  const good = pendingImport.filter(r=>!r.problems.length && !r.duplicate);
+  const good = pendingImport.filter(r=>!r.skip && !r.problems.length && !r.duplicate);
   btn.disabled = true;
   setImportMsg('Saving a backup first…');
   try{ await saveBackup('Automatic backup before spreadsheet upload'); }
   catch(e){ setImportMsg("Couldn't save a safety backup, so nothing was added. Please try again.", true); btn.disabled = false; return; }
+  // Create any new teams the upload needs (e.g. County League, Club Events).
+  const teamsBefore = state.teams.slice();
+  good.forEach(r=>{
+    if(r.team.isNew && !r.team.id){
+      r.team.id = uid();
+      state.teams.push({ id: r.team.id, name: r.team.name });
+    }
+  });
+  if(state.teams.length !== teamsBefore.length && !await saveShared('teams', state.teams)){
+    state.teams = teamsBefore;
+    good.forEach(r=>{ if(r.team.isNew) r.team.id = null; });
+    setImportMsg("Couldn't save the new teams — the server didn't respond. Nothing was added; please try again.", true);
+    btn.disabled = false;
+    return;
+  }
   const before = state.fixtures.slice();
   good.forEach(r=>{
-    state.fixtures.push({ id: uid(), teamId: r.team.id, date: r.date, time: r.time, opponent: r.opponent,
-      league: r.league, format: r.format, venue: r.venue, dress: r.dress, comments: r.comments });
+    const fx = { id: uid(), teamId: r.team.id, date: r.date, time: r.time, opponent: r.opponent,
+      league: r.league, format: r.format, venue: r.venue, dress: r.dress, comments: r.comments };
+    if(r.event) fx.event = true;
+    state.fixtures.push(fx);
   });
   if(!await saveShared('fixtures', state.fixtures)){
     state.fixtures = before;
@@ -1841,7 +2031,7 @@ async function confirmImport(btn){
   }
   pendingImport = null;
   renderImportPreview();
-  renderAdminWeekFilter(); renderFixturesListAdmin(); renderFixtures(); renderGridTable(); renderWeekSelect(); renderBackupsList();
+  renderAdminPanel(); renderFixtures(); renderWeekSelect();
   setImportMsg(`${good.length} fixture${good.length!==1?'s':''} added.`);
 }
 
