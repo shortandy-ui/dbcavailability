@@ -2,8 +2,7 @@
   "name": "bowls-availability-api",
   "version": "1.0.0",
   "private": true,
-  "description": "API for the Weekly Bowls Availability app — reads/writes shared data to Azure Table Storage.",
-  "main": "index.js",
+  "description": "API for the Weekly Bowls Availability app \u2014 reads/writes shared data to Azure Table Storage.",
   "dependencies": {
     "@azure/data-tables": "^13.2.2"
   }
