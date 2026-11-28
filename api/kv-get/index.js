@@ -25,6 +25,11 @@ module.exports = async function (context, req) {
       return;
     }
     context.log.error(e);
-    context.res = { status: 500, body: { error: "Storage error" } };
+    const notConfigured = !process.env.AZURE_STORAGE_CONNECTION_STRING;
+    context.res = {
+      status: notConfigured ? 503 : 500,
+      headers: { "Content-Type": "application/json" },
+      body: { error: notConfigured ? "Storage not configured: AZURE_STORAGE_CONNECTION_STRING is not set" : "Storage error: " + (e.code || e.statusCode || e.message || "unknown") },
+    };
   }
 };
