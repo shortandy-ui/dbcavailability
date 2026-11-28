@@ -317,6 +317,16 @@
       </div>
     </div>
 
+    <div class="card" id="playerLockCard" style="display:none;">
+      <h2 class="section-h">Players' password</h2>
+      <div class="small-note" style="margin-bottom:8px;">Enter the players' password to mark your availability. You only need to do this once on each phone or computer.</div>
+      <div class="row">
+        <input type="password" id="playerPasswordInput" placeholder="Password" autocomplete="current-password">
+        <button class="btn btn-primary" id="playerUnlockBtn" type="button">Unlock</button>
+      </div>
+      <div class="small-note" id="playerLockError" style="color:var(--brick);display:none;margin-top:6px;">That password isn't right.</div>
+    </div>
+
     <div id="fixturesContainer"></div>
   </section>
 
@@ -487,6 +497,16 @@
       </div>
 
       <div class="card">
+        <h2 class="section-h">Players' password</h2>
+        <div class="small-note" style="margin-bottom:8px;">Players need this to mark availability. Changing it means everyone has to enter the new password.</div>
+        <div class="row">
+          <input type="text" id="newPlayerPasswordInput" placeholder="New players' password">
+          <button class="btn btn-gold" id="changePlayerPasswordBtn" type="button">Update players' password</button>
+        </div>
+        <div class="small-note" id="playerPasswordChangeMsg" style="margin-top:6px;"></div>
+      </div>
+
+      <div class="card">
         <h2 class="section-h">Change your password</h2>
         <div class="row">
           <input type="password" id="newPasswordInput" placeholder="New password">
@@ -622,6 +642,13 @@ async function loadAll(){
     await saveShared('admin-auth', auth);
   }
   state.auth = auth;
+
+  let playerAuth = await loadShared('player-auth', null);
+  if(!playerAuth){
+    playerAuth = { hash: await sha256('green') };
+    await saveShared('player-auth', playerAuth);
+  }
+  state.playerAuth = playerAuth;
 
   // Sample teams and fixtures are only added on a brand-new install (no teams yet),
   // not every time the fixture list is empty (e.g. after a season reset).
@@ -839,7 +866,35 @@ async function setStatus(fixtureId, playerId, status){
   renderFixtures();
 }
 
+// ---------- Players' password ----------
+// Remembered on this device; if an admin changes the password, devices must re-enter it.
+const PLAYER_KEY = 'dbc-availability-player';
+function playerUnlocked(){
+  if(adminSlot) return true;
+  try{ return localStorage.getItem(PLAYER_KEY) === state.playerAuth.hash; }catch(e){ return !!window.__playerOk; }
+}
+function renderPlayerLock(){
+  document.getElementById('playerLockCard').style.display = playerUnlocked() ? 'none' : '';
+}
+async function tryPlayerUnlock(){
+  const input = document.getElementById('playerPasswordInput');
+  const hash = await sha256(input.value.trim().toLowerCase());
+  const err = document.getElementById('playerLockError');
+  if(hash === state.playerAuth.hash){
+    try{ localStorage.setItem(PLAYER_KEY, hash); }catch(e){ window.__playerOk = true; }
+    err.style.display = 'none';
+    input.value = '';
+    renderPlayerLock(); renderFixtures();
+  } else {
+    err.style.display = '';
+  }
+}
+document.getElementById('playerUnlockBtn').addEventListener('click', tryPlayerUnlock);
+document.getElementById('playerPasswordInput').addEventListener('keydown', e=>{ if(e.key==='Enter') tryPlayerUnlock(); });
+
 function renderFixtures(){
+  renderPlayerLock();
+  const unlocked = playerUnlocked();
   const container = document.getElementById('fixturesContainer');
   let fixtures = state.fixtures.slice();
   if(selectedWeek) fixtures = fixtures.filter(f=>weekCommencing(f.date)===selectedWeek);
@@ -905,11 +960,12 @@ function renderFixtures(){
           ${availNames.length? '<span class="wood avail"></span>Available: '+availNames.map(escapeHtml).join(', ') : '<span class="wood avail"></span>Available: none yet'}
           <br>${unavailNames.length? '<span class="wood unavail"></span>Not available: '+unavailNames.map(escapeHtml).join(', ') : ''}
         </div>
-        ${roster.length ? `<details class="roster-toggle">
+        ${!unlocked ? `<div class="small-note" style="margin-top:8px;">🔒 Enter the players' password above to mark availability.</div>` : ''}
+        ${unlocked && roster.length ? `<details class="roster-toggle">
           <summary>Mark availability (${roster.length} player${roster.length!==1?'s':''})</summary>
           <div class="roster-rows">${rosterRowsHtml}</div>
         </details>` : ''}
-        ${openToAll ? `
+        ${unlocked && openToAll ? `
         <div class="row" style="margin-top:8px;" data-guest-fixture="${f.id}">
           <input type="text" class="guest-name-input" placeholder="${roster.length ? 'Not on the list? Type your name' : 'Type your name'}" style="width:170px;">
           <button type="button" class="toggle-btn yes guest-yes-btn">Available</button>
@@ -972,7 +1028,7 @@ document.getElementById('adminLoginBtn').addEventListener('click', async ()=>{
   const errEl = document.getElementById('loginError');
   if(hash === expected){
     errEl.style.display = 'none';
-    adminSlot = slot;
+    adminSlot = slot; renderFixtures();
     document.getElementById('loginCard').style.display = 'none';
     document.getElementById('adminPanel').style.display = '';
     document.getElementById('adminWhoLabel').textContent = 'Administrator ' + slot;
@@ -984,7 +1040,7 @@ document.getElementById('adminLoginBtn').addEventListener('click', async ()=>{
   document.getElementById('adminPasswordInput').value = '';
 });
 document.getElementById('adminLogoutBtn').addEventListener('click', ()=>{
-  adminSlot = null;
+  adminSlot = null; renderFixtures();
   document.getElementById('loginCard').style.display = '';
   document.getElementById('adminPanel').style.display = 'none';
 });
@@ -1434,6 +1490,27 @@ function renderGridTable(){
 
   container.innerHTML = html;
 }
+
+document.getElementById('changePlayerPasswordBtn').addEventListener('click', async ()=>{
+  const input = document.getElementById('newPlayerPasswordInput');
+  const val = input.value.trim().toLowerCase();
+  const msgEl = document.getElementById('playerPasswordChangeMsg');
+  if(val.length < 3){
+    msgEl.style.color = 'var(--brick)';
+    msgEl.textContent = "The players' password must be at least 3 characters.";
+    return;
+  }
+  const newAuth = { hash: await sha256(val) };
+  if(!await saveShared('player-auth', newAuth)){
+    msgEl.style.color = 'var(--brick)';
+    msgEl.textContent = "Couldn't save — please try again.";
+    return;
+  }
+  state.playerAuth = newAuth;
+  input.value = '';
+  msgEl.style.color = 'var(--green-deep)';
+  msgEl.textContent = `Players' password changed to "${val}". Players will need to enter the new password.`;
+});
 
 document.getElementById('changePasswordBtn').addEventListener('click', async ()=>{
   const val = document.getElementById('newPasswordInput').value;
