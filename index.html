@@ -1279,6 +1279,7 @@ document.getElementById('addFixtureBtn').addEventListener('click', async ()=>{
   if(!teamId || !date || !opponent){ errEl.style.display = ''; return; }
   errEl.style.display = 'none';
   state.fixtures.push({ id: uid(), teamId, date, time, opponent, league, format, venue, dress, comments });
+  if(adminSelectedWeek) adminSelectedWeek = weekCommencing(date); // show the week of the new fixture
   await saveShared('fixtures', state.fixtures);
   document.getElementById('fxOppInput').value = '';
   document.getElementById('fxLeagueInput').value = '';
@@ -1288,7 +1289,7 @@ document.getElementById('addFixtureBtn').addEventListener('click', async ()=>{
 
 let editingFixtureId = null;
 let confirmDeleteFixtureId = null;
-let adminSelectedWeek = ''; // '' = All weeks
+let adminSelectedWeek = null; // null = not chosen yet (opens on this week), '' = All weeks
 
 function renderAdminWeekFilter(){
   const sel = document.getElementById('fxAdminWeekSelect');
@@ -1297,7 +1298,7 @@ function renderAdminWeekFilter(){
   state.fixtures.forEach(f=>{ unionSet[weekCommencing(f.date)] = true; });
   const weeks = Object.keys(unionSet).sort();
 
-  const prevValue = sel.value || adminSelectedWeek;
+  const prevValue = adminSelectedWeek;
   sel.innerHTML = '';
   const allOpt = document.createElement('option');
   allOpt.value = ''; allOpt.textContent = 'All weeks';
@@ -1309,7 +1310,13 @@ function renderAdminWeekFilter(){
     o.textContent = formatWeekLabel(w) + (count ? ` — ${count} fixture${count>1?'s':''}` : '');
     sel.appendChild(o);
   });
-  adminSelectedWeek = (prevValue === '' || weeks.includes(prevValue)) ? prevValue : '';
+  if(prevValue === '' || (prevValue && weeks.includes(prevValue))){
+    adminSelectedWeek = prevValue;
+  } else {
+    // Open on the current week, or the next week that has fixtures.
+    const todayMonday = weekCommencing(isoLocal(new Date()));
+    adminSelectedWeek = weeks.find(w => w >= todayMonday) || weeks[weeks.length-1] || '';
+  }
   sel.value = adminSelectedWeek;
 }
 document.getElementById('fxAdminWeekSelect').addEventListener('change', ()=>{
@@ -1591,7 +1598,7 @@ document.getElementById('seasonResetConfirmBtn').addEventListener('click', async
   document.getElementById('seasonResetConfirmInput').value = '';
   document.getElementById('seasonResetStep2').style.display = 'none';
   selectedWeek = null;
-  adminSelectedWeek = '';
+  adminSelectedWeek = null;
   renderWeekSelect();
   renderAdminWeekFilter();
   renderFixturesListAdmin();
@@ -1680,7 +1687,7 @@ async function restoreBackup(slot, btn){
     }
     await loadAll();
     confirmRestoreSlot = null;
-    selectedWeek = null; adminSelectedWeek = '';
+    selectedWeek = null; adminSelectedWeek = null;
     renderClubTitle(); renderSeasonYear(); renderWeekSelect(); renderFixtures(); renderAdminPanel();
     await renderBackupsList();
     if(allOk) setBackupMsg('Backup from ' + formatBackupTime(backup.ts) + ' restored.');
