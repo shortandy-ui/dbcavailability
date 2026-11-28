@@ -203,6 +203,11 @@
     background:#fff;
     cursor:pointer;
     color:var(--ink-soft);
+    /* every Available / Not available button is the same size */
+    width:112px;
+    flex:0 0 auto;
+    text-align:center;
+    white-space:nowrap;
   }
   .toggle-btn.yes.on{background:var(--green-mid);border-color:var(--green-mid);color:#fff;}
   .toggle-btn.no.on{background:var(--brick);border-color:var(--brick);color:#fff;}
@@ -235,11 +240,21 @@
   .roster-rows{margin-top:8px;display:flex;flex-direction:column;gap:4px;}
   .roster-row{
     display:flex;justify-content:space-between;align-items:center;
+    gap:8px;
+    min-height:36px;
     padding:4px 8px;border-radius:6px;background:var(--cream-2);
     font-size:13px;
   }
-  .roster-row .toggle-group{gap:4px;}
-  .roster-row .toggle-btn{padding:3px 8px;font-size:11.5px;}
+  .roster-row > span{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;}
+  .roster-row .toggle-group{gap:4px;flex:0 0 auto;}
+  .roster-row .toggle-btn{padding:4px 0;font-size:11.5px;width:96px;}
+  label.btn{
+    font-family:'Inter',sans-serif;font-weight:600;font-size:14px;
+    padding:8px 14px;border-radius:7px;cursor:pointer;
+  }
+  label.btn-primary{background:var(--green-mid);color:#fff;}
+  label.btn-primary:hover{background:var(--green-deep);}
+  button.btn:disabled{opacity:0.55;cursor:default;}
   .guest-list-row{font-size:13px;padding:4px 8px;color:var(--ink-soft);}
   h2.section-h{font-family:'Fraunces',serif;color:var(--green-deep);font-size:19px;margin:0 0 12px;}
   .empty-note{color:var(--ink-soft);font-size:14px;padding:20px 0;text-align:center;}
@@ -256,6 +271,11 @@
   }
   @media (max-width:600px){
     .fixture-card{grid-template-columns:70px 1fr;}
+    /* on phones: name on one line, two equal half-width buttons underneath */
+    .roster-row{flex-wrap:wrap;}
+    .roster-row > span{flex-basis:100%;}
+    .roster-row .toggle-group{flex:1 1 100%;}
+    .roster-row .toggle-btn{flex:1 1 0;width:auto;padding:6px 0;}
   }
 </style>
 </head>
@@ -434,6 +454,39 @@
       </div>
 
       <div class="card">
+        <h2 class="section-h">Upload fixtures from a spreadsheet</h2>
+        <div class="small-note" style="margin-bottom:10px;">
+          Add many fixtures at once from an Excel file (.xlsx or .xls) or a CSV file. The first row must have column headings:
+          <b>Team, Date, Time, Opposition, League, Format, Home/Away, Kit, Comments</b>.
+          Only Team, Date and Opposition must be filled in. Team names must match the teams above.
+          You'll see a preview before anything is saved.
+        </div>
+        <div class="row">
+          <button class="btn btn-ghost" id="downloadTemplateBtn" type="button">Download blank template</button>
+          <label class="btn btn-primary" style="display:inline-block;">
+            Choose spreadsheet…
+            <input type="file" id="importFileInput" accept=".xlsx,.xls,.csv" style="display:none;">
+          </label>
+        </div>
+        <div class="small-note" id="importMsg" style="margin-top:8px;"></div>
+        <div id="importPreview" style="margin-top:10px;overflow-x:auto;"></div>
+      </div>
+
+      <div class="card">
+        <h2 class="section-h">Backups</h2>
+        <div class="small-note" style="margin-bottom:10px;">
+          The newest <b>3</b> backups are kept; older ones are replaced automatically. A backup is made
+          automatically once a day when an admin signs in, and before every restore, spreadsheet upload or season reset.
+          Restoring a backup replaces all teams, players, fixtures and availability with that copy (admin passwords are not changed).
+        </div>
+        <div class="row">
+          <button class="btn btn-primary" id="createBackupBtn" type="button">Create backup now</button>
+        </div>
+        <div class="small-note" id="backupMsg" style="margin-top:8px;"></div>
+        <div id="backupsList" style="margin-top:10px;"></div>
+      </div>
+
+      <div class="card">
         <h2 class="section-h">Change your password</h2>
         <div class="row">
           <input type="password" id="newPasswordInput" placeholder="New password">
@@ -445,7 +498,7 @@
       <div class="card" style="border-color:var(--brick);">
         <h2 class="section-h" style="color:var(--brick);">Reset for new season</h2>
         <div class="small-note" style="margin-bottom:10px;">
-          This permanently deletes every <b>fixture</b> and everyone's <b>availability</b> (including friendly guest sign-ups). It cannot be undone.<br>
+          This deletes every <b>fixture</b> and everyone's <b>availability</b> (including friendly guest sign-ups). A backup is saved first, so it can be undone from Backups above.<br>
           <b>Kept:</b> your teams, player rosters, club title, and admin passwords.
         </div>
         <div class="row">
@@ -458,7 +511,7 @@
         <div id="seasonResetStep2" style="display:none;margin-top:10px;">
           <div class="small-note" id="seasonResetWarning" style="color:var(--brick);margin-bottom:6px;"></div>
           <div class="row">
-            <button class="btn btn-danger" id="seasonResetConfirmBtn" type="button">Yes, permanently delete everything</button>
+            <button class="btn btn-danger" id="seasonResetConfirmBtn" type="button">Yes, delete everything</button>
             <button class="btn btn-ghost" id="seasonResetCancelBtn" type="button">Cancel</button>
           </div>
         </div>
@@ -491,14 +544,68 @@ async function loadShared(key, fallback){
     return data && data.value !== undefined ? JSON.parse(data.value) : fallback;
   }catch(e){ console.error('load failed', key, e); return fallback; }
 }
+// Returns true if the server confirmed the save, false otherwise.
 async function saveShared(key, value){
   try{
-    await fetch('/api/kv/' + encodeURIComponent(key), {
+    const res = await fetch('/api/kv/' + encodeURIComponent(key), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ value: JSON.stringify(value) })
     });
-  }catch(e){ console.error('save failed', key, e); }
+    if(!res.ok) console.error('save failed', key, res.status);
+    return res.ok;
+  }catch(e){ console.error('save failed', key, e); return false; }
+}
+// Like loadShared, but throws if the server can't be reached (so a backup is
+// never made from, or restored over, data that failed to load).
+async function loadSharedStrict(key, fallback){
+  const res = await fetch('/api/kv/' + encodeURIComponent(key));
+  if(res.status === 404) return fallback;
+  if(!res.ok) throw new Error('load failed: ' + key + ' ' + res.status);
+  const data = await res.json();
+  return data && data.value !== undefined ? JSON.parse(data.value) : fallback;
+}
+
+// ---------- backups (3 rotating slots, like the Short Mat app) ----------
+const BACKUP_SLOTS = 3;
+// Every key that makes up the club's data. Admin passwords are deliberately
+// NOT backed up/restored, so a restore can never lock anyone out.
+const DATA_KEYS = [
+  ['teams', []], ['players', []], ['fixtures', []],
+  ['availability', {}], ['guest-availability', {}], ['club-title', 'Weekly Bowls Availability']
+];
+
+// Saves a snapshot of the current server data into a free slot, or over the
+// oldest backup. protectSlot (optional) is never overwritten.
+async function saveBackup(label, protectSlot){
+  const data = {};
+  for(const [key, fallback] of DATA_KEYS) data[key] = await loadSharedStrict(key, fallback);
+  let index = await loadSharedStrict('backups-index', []);
+  const used = index.map(b=>b.slot);
+  let slot = [...Array(BACKUP_SLOTS).keys()].find(s=>!used.includes(s) && s!==protectSlot);
+  if(slot === undefined){
+    const oldestFirst = index.filter(b=>b.slot!==protectSlot).sort((a,b)=>a.ts.localeCompare(b.ts));
+    slot = oldestFirst[0].slot;
+  }
+  const ts = new Date().toISOString();
+  if(!await saveShared('backup-' + slot, { ts, label, data })) throw new Error('backup save failed');
+  index = index.filter(b=>b.slot!==slot);
+  index.push({ slot, ts, label, fixtureCount: (data.fixtures||[]).length });
+  index.sort((a,b)=>b.ts.localeCompare(a.ts));
+  if(!await saveShared('backups-index', index)) throw new Error('backup index save failed');
+  return ts;
+}
+
+// Makes a backup if the newest one is more than a day old. Runs when an admin signs in.
+async function autoDailyBackup(){
+  try{
+    const index = await loadSharedStrict('backups-index', []);
+    const newest = index[0];
+    if(!newest || (Date.now() - new Date(newest.ts).getTime()) > 24*60*60*1000){
+      await saveBackup('Automatic daily backup');
+      renderBackupsList();
+    }
+  }catch(e){ console.error('auto backup failed', e); }
 }
 
 async function loadAll(){
@@ -516,7 +623,10 @@ async function loadAll(){
   }
   state.auth = auth;
 
-  if(state.teams.length === 0){
+  // Sample teams and fixtures are only added on a brand-new install (no teams yet),
+  // not every time the fixture list is empty (e.g. after a season reset).
+  const freshInstall = state.teams.length === 0;
+  if(freshInstall){
     const seedTeams = [
       { name: "East Herts B", players: ["Graham Akers","Stephen Arnold","George Campbell","Rob Hazeu","Derek Henley","Peter Hills","Dickie Jackson","Les Parsley","Jim Smith","Keith Smith"] },
       { name: "East Herts G", players: ["Ian Bartlett","Phil Berry","David Castle","S. Chamberlain","Alan Curtis","Keith Glynn","Ian Green","Julian Hales","Richard Harper","Phil Holzbauer","Terry Metcalf","Andy Pattle","Roger Tomlinson","Mike Usher","Alan Veitch"] },
@@ -536,7 +646,7 @@ async function loadAll(){
     await saveShared('players', state.players);
   }
 
-  if(state.fixtures.length === 0){
+  if(freshInstall && state.fixtures.length === 0){
     const findTeamId = (name) => { const t = state.teams.find(t=>t.name===name); return t ? t.id : null; };
     const monday = weekCommencing(new Date().toISOString().slice(0,10));
     const addDays = (n) => { const d = new Date(monday+'T00:00:00'); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); };
@@ -859,6 +969,7 @@ document.getElementById('adminLoginBtn').addEventListener('click', async ()=>{
     document.getElementById('adminPanel').style.display = '';
     document.getElementById('adminWhoLabel').textContent = 'Administrator ' + slot;
     renderAdminPanel();
+    autoDailyBackup();
   } else {
     errEl.style.display = '';
   }
@@ -1344,7 +1455,7 @@ document.getElementById('seasonResetBtn').addEventListener('click', ()=>{
   confirmInput.style.borderColor = '';
   const fixtureCount = state.fixtures.length;
   document.getElementById('seasonResetWarning').textContent =
-    `This will permanently delete ${fixtureCount} fixture${fixtureCount!==1?'s':''} and all availability data for every team. Teams and player rosters will be kept. This cannot be undone.`;
+    `This will delete ${fixtureCount} fixture${fixtureCount!==1?'s':''} and all availability data for every team. Teams and player rosters will be kept. A backup is saved first.`;
   document.getElementById('seasonResetStep2').style.display = '';
 });
 
@@ -1353,6 +1464,14 @@ document.getElementById('seasonResetCancelBtn').addEventListener('click', ()=>{
 });
 
 document.getElementById('seasonResetConfirmBtn').addEventListener('click', async ()=>{
+  try{
+    await saveBackup('Automatic backup before season reset');
+  }catch(e){
+    document.getElementById('seasonResetMsg').style.color = 'var(--brick)';
+    document.getElementById('seasonResetMsg').textContent = "Couldn't save a safety backup, so nothing has been deleted. Please try again.";
+    return;
+  }
+  document.getElementById('seasonResetMsg').style.color = 'var(--green-deep)';
   state.fixtures = [];
   state.availability = {};
   state.guestAvailability = {};
@@ -1369,12 +1488,385 @@ document.getElementById('seasonResetConfirmBtn').addEventListener('click', async
   renderFixturesListAdmin();
   renderFixtures();
   renderGridTable();
-  document.getElementById('seasonResetMsg').textContent = 'All fixtures and availability have been cleared. Ready for the new season.';
+  renderBackupsList();
+  document.getElementById('seasonResetMsg').textContent = 'All fixtures and availability have been cleared. Ready for the new season. (A backup was saved first.)';
+});
+
+// ---------- Backups UI ----------
+let confirmRestoreSlot = null;
+
+function formatBackupTime(ts){
+  const d = new Date(ts);
+  return d.toLocaleDateString('en-GB',{weekday:'short', day:'numeric', month:'short', year:'numeric'}) +
+    ' at ' + d.toLocaleTimeString('en-GB',{hour:'2-digit', minute:'2-digit'});
+}
+
+function setBackupMsg(text, isError){
+  const el = document.getElementById('backupMsg');
+  el.style.color = isError ? 'var(--brick)' : 'var(--green-deep)';
+  el.textContent = text;
+}
+
+async function renderBackupsList(){
+  const el = document.getElementById('backupsList');
+  let index;
+  try{ index = await loadSharedStrict('backups-index', []); }
+  catch(e){ el.innerHTML = '<div class="small-note" style="color:var(--brick);">Couldn\'t load the backups list.</div>'; return; }
+  if(index.length === 0){ el.innerHTML = '<div class="empty-note">No backups yet.</div>'; return; }
+  el.innerHTML = '';
+  index.forEach(b=>{
+    const row = document.createElement('div');
+    row.className = 'admin-list-item';
+    const info = `<span><b>${formatBackupTime(b.ts)}</b><br><span class="small-note">${escapeHtml(b.label||'')} · ${b.fixtureCount||0} fixture${b.fixtureCount===1?'':'s'}</span></span>`;
+    if(confirmRestoreSlot === b.slot){
+      row.style.flexDirection = 'column';
+      row.style.alignItems = 'stretch';
+      row.style.gap = '8px';
+      row.innerHTML = info + `<div class="small-note" style="color:var(--brick);">Replace ALL current teams, players, fixtures and availability with this backup? (Today's data is backed up first.)</div>`;
+      const btnRow = document.createElement('div');
+      btnRow.className = 'row';
+      const yesBtn = document.createElement('button');
+      yesBtn.type = 'button'; yesBtn.className = 'btn btn-danger'; yesBtn.textContent = 'Yes, restore this backup';
+      yesBtn.addEventListener('click', ()=>restoreBackup(b.slot, yesBtn));
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button'; cancelBtn.className = 'btn btn-ghost'; cancelBtn.textContent = 'Cancel';
+      cancelBtn.addEventListener('click', ()=>{ confirmRestoreSlot = null; renderBackupsList(); });
+      btnRow.appendChild(yesBtn); btnRow.appendChild(cancelBtn);
+      row.appendChild(btnRow);
+    } else {
+      row.innerHTML = info;
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'btn btn-ghost'; btn.textContent = 'Restore';
+      btn.addEventListener('click', ()=>{ confirmRestoreSlot = b.slot; renderBackupsList(); });
+      row.appendChild(btn);
+    }
+    el.appendChild(row);
+  });
+}
+
+document.getElementById('createBackupBtn').addEventListener('click', async ()=>{
+  const btn = document.getElementById('createBackupBtn');
+  btn.disabled = true;
+  setBackupMsg('Saving backup…');
+  try{
+    await saveBackup('Manual backup');
+    setBackupMsg('Backup saved.');
+  }catch(e){ setBackupMsg('Backup failed — please try again.', true); }
+  btn.disabled = false;
+  renderBackupsList();
+});
+
+async function restoreBackup(slot, btn){
+  btn.disabled = true;
+  setBackupMsg('Restoring…');
+  try{
+    // Read the chosen backup first, then save today's data into a different slot.
+    const backup = await loadSharedStrict('backup-' + slot, null);
+    if(!backup || !backup.data){ setBackupMsg('That backup could not be found.', true); btn.disabled = false; return; }
+    await saveBackup('Automatic backup before restore', slot);
+    let allOk = true;
+    for(const [key, fallback] of DATA_KEYS){
+      const value = backup.data[key] !== undefined ? backup.data[key] : fallback;
+      if(!await saveShared(key, value)) allOk = false;
+    }
+    await loadAll();
+    confirmRestoreSlot = null;
+    selectedWeek = null; adminSelectedWeek = '';
+    renderClubTitle(); renderWeekSelect(); renderFixtures(); renderAdminPanel();
+    if(allOk) setBackupMsg('Backup from ' + formatBackupTime(backup.ts) + ' restored.');
+    else setBackupMsg('Some data could not be saved during the restore. Please try restoring again.', true);
+  }catch(e){
+    console.error(e);
+    setBackupMsg("Restore failed — the server couldn't be reached. Nothing has been changed.", true);
+    btn.disabled = false;
+  }
+}
+
+// ---------- Spreadsheet import ----------
+const LEAGUES = ["East Herts","Friendly","Mens County League","Ladies County League","L&D","NHWBA","SDMBL","WHBL","Ranson Cup","Gala","Other"];
+const FORMATS = ["Mens Triples","Mixed Triples","Ladies Triples","Mens Rinks","Mixed Rinks","Ladies Rinks","Open Triples","Open Rinks","Other"];
+const VENUES = ["Home","Away","H&A","Other"];
+const KITS = ["Greys","Whites"];
+const IMPORT_HEADERS = ["Team","Date","Time","Opposition","League","Format","Home/Away","Kit","Comments"];
+let pendingImport = null; // rows ready to import after preview
+
+const norm = (s)=> String(s==null?'':s).toLowerCase().replace(/[^a-z0-9&]/g,'');
+
+// Matches a cell to one of the allowed values, ignoring case and spaces.
+function matchOption(value, options, aliases){
+  const n = norm(value);
+  if(!n) return { value:'' };
+  if(aliases && aliases[n]) return { value: aliases[n] };
+  const hit = options.find(o=>norm(o)===n);
+  return hit ? { value: hit } : { error: true };
+}
+
+const pad2 = (n)=> String(n).padStart(2,'0');
+
+// Excel stores dates as a number of days since 30 Dec 1899.
+function excelSerialToDate(serial){
+  const ms = Math.round((Math.floor(serial) - 25569) * 86400 * 1000);
+  const d = new Date(ms);
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth()+1)}-${pad2(d.getUTCDate())}`;
+}
+
+// Accepts 13/05/2027, 13/5/27, 13-05-2027, 2027-05-13, "13 May 2027" or an Excel date number.
+function parseImportDate(v){
+  if(v === '' || v == null) return null;
+  if(typeof v === 'number') return v > 59 ? excelSerialToDate(v) : null;
+  const s = String(v).trim();
+  let m = s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/);
+  if(m) return validDate(+m[1], +m[2], +m[3]);
+  m = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2}|\d{4})$/);
+  if(m){ let y = +m[3]; if(y < 100) y += 2000; return validDate(y, +m[2], +m[1]); }
+  m = s.match(/^(?:[a-z]+,?\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]+)\s+(\d{2}|\d{4})$/i);
+  if(m){
+    const mi = MONTHS.findIndex(x=>m[2].toLowerCase().startsWith(x.toLowerCase()));
+    let y = +m[3]; if(y < 100) y += 2000;
+    if(mi >= 0) return validDate(y, mi+1, +m[1]);
+  }
+  return null;
+}
+function validDate(y, mo, d){
+  const dt = new Date(Date.UTC(y, mo-1, d));
+  if(dt.getUTCFullYear()!==y || dt.getUTCMonth()!==mo-1 || dt.getUTCDate()!==d) return null;
+  return `${y}-${pad2(mo)}-${pad2(d)}`;
+}
+
+// Accepts 18:00, 6:30, 18.00, 6pm, 6.30pm or an Excel time. Returns 'HH:MM', '' for blank, or null if unreadable.
+function parseImportTime(v){
+  if(v === '' || v == null) return '';
+  if(typeof v === 'number'){
+    const frac = v - Math.floor(v);
+    const mins = Math.round(frac * 24 * 60);
+    return `${pad2(Math.floor(mins/60)%24)}:${pad2(mins%60)}`;
+  }
+  const s = String(v).trim().toLowerCase().replace(/\s+/g,'');
+  const m = s.match(/^(\d{1,2})(?:[:.](\d{2}))?(am|pm)?$/);
+  if(!m) return null;
+  let h = +m[1]; const min = m[2] ? +m[2] : 0;
+  if(!m[2] && !m[3]) return null; // a bare number like "6" is too ambiguous
+  if(m[3] === 'pm' && h < 12) h += 12;
+  if(m[3] === 'am' && h === 12) h = 0;
+  if(h > 23 || min > 59) return null;
+  return `${pad2(h)}:${pad2(min)}`;
+}
+
+// Simple CSV reader (handles quoted cells with commas and line breaks).
+function parseCsv(text){
+  text = text.replace(/^﻿/, '');
+  const rows = []; let row = []; let cell = ''; let inQuotes = false;
+  for(let i=0;i<text.length;i++){
+    const c = text[i];
+    if(inQuotes){
+      if(c === '"'){ if(text[i+1] === '"'){ cell += '"'; i++; } else inQuotes = false; }
+      else cell += c;
+    } else if(c === '"') inQuotes = true;
+    else if(c === ',') { row.push(cell); cell = ''; }
+    else if(c === '\n' || c === '\r'){
+      if(c === '\r' && text[i+1] === '\n') i++;
+      row.push(cell); rows.push(row); row = []; cell = '';
+    } else cell += c;
+  }
+  if(cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+
+// Loads the SheetJS library (only needed for Excel files) the first time it's used.
+let sheetJsPromise = null;
+function loadSheetJs(){
+  if(window.XLSX) return Promise.resolve();
+  if(!sheetJsPromise){
+    sheetJsPromise = new Promise((resolve, reject)=>{
+      const s = document.createElement('script');
+      s.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+      s.onload = ()=>resolve();
+      s.onerror = ()=>{ sheetJsPromise = null; reject(new Error('Could not load the Excel reader')); };
+      document.head.appendChild(s);
+    });
+  }
+  return sheetJsPromise;
+}
+
+async function readSpreadsheetRows(file){
+  if(/\.csv$/i.test(file.name)) return parseCsv(await file.text());
+  await loadSheetJs();
+  const wb = XLSX.read(await file.arrayBuffer(), { type:'array' });
+  const sheet = wb.Sheets[wb.SheetNames[0]];
+  return XLSX.utils.sheet_to_json(sheet, { header:1, raw:true, defval:'' });
+}
+
+const HEADER_ALIASES = {
+  team:'team', teamname:'team', side:'team',
+  date:'date', matchdate:'date', fixturedate:'date',
+  time:'time', starttime:'time', start:'time', kickoff:'time',
+  opposition:'opponent', opponent:'opponent', opponents:'opponent', vs:'opponent', versus:'opponent', against:'opponent', club:'opponent',
+  league:'league', competition:'league', comp:'league',
+  format:'format', type:'format', matchtype:'format',
+  homeaway:'venue', 'h&a':'venue', ha:'venue', venue:'venue', home:'venue', where:'venue',
+  kit:'dress', dress:'dress', colours:'dress', colors:'dress',
+  comments:'comments', comment:'comments', notes:'comments', note:'comments'
+};
+
+function buildImportRows(rows){
+  // Find the heading row (allows a title row or two above it).
+  let headerIdx = -1, colMap = null;
+  for(let i=0;i<Math.min(rows.length,10);i++){
+    const map = {};
+    rows[i].forEach((h,ci)=>{ const f = HEADER_ALIASES[norm(h)]; if(f && map[f]===undefined) map[f] = ci; });
+    if(map.team!==undefined && map.date!==undefined && map.opponent!==undefined){ headerIdx = i; colMap = map; break; }
+  }
+  if(headerIdx === -1) return { error: "Couldn't find the heading row. The first row needs at least the columns Team, Date and Opposition." };
+
+  const teamByName = {};
+  state.teams.forEach(t=>{ teamByName[norm(t.name)] = t; });
+  const existing = new Set(state.fixtures.map(f=>f.teamId+'|'+f.date+'|'+norm(f.opponent)));
+  const seen = new Set();
+  const out = [];
+  const get = (r, f)=> colMap[f]===undefined ? '' : r[colMap[f]];
+
+  for(let i=headerIdx+1;i<rows.length;i++){
+    const r = rows[i];
+    if(!r || r.every(c=>String(c).trim()==='')) continue; // skip blank rows
+    const problems = [];
+    const teamRaw = String(get(r,'team')).trim();
+    const team = teamByName[norm(teamRaw)];
+    if(!teamRaw) problems.push('Team is missing');
+    else if(!team) problems.push(`Team "${teamRaw}" isn't one of your teams`);
+    const date = parseImportDate(get(r,'date'));
+    if(!date) problems.push(String(get(r,'date')).trim() ? `Date "${get(r,'date')}" not recognised` : 'Date is missing');
+    const time = parseImportTime(get(r,'time'));
+    if(time === null) problems.push(`Time "${get(r,'time')}" not recognised (use e.g. 18:00)`);
+    const opponent = String(get(r,'opponent')).trim();
+    if(!opponent) problems.push('Opposition is missing');
+    const league = matchOption(get(r,'league'), LEAGUES, { eastherts:'East Herts', friendlies:'Friendly' });
+    if(league.error) problems.push(`League "${get(r,'league')}" isn't in the list`);
+    const format = matchOption(get(r,'format'), FORMATS);
+    if(format.error) problems.push(`Format "${get(r,'format')}" isn't in the list`);
+    const venue = matchOption(get(r,'venue'), VENUES, { h:'Home', a:'Away', ha:'H&A', 'h&a':'H&A' });
+    if(venue.error) problems.push(`Home/Away "${get(r,'venue')}" not recognised`);
+    const dress = matchOption(get(r,'dress'), KITS, { grey:'Greys', greys:'Greys', white:'Whites', whites:'Whites' });
+    if(dress.error) problems.push(`Kit "${get(r,'dress')}" should be Greys or Whites`);
+    const comments = String(get(r,'comments')).trim();
+
+    let duplicate = false;
+    if(!problems.length){
+      const k = team.id+'|'+date+'|'+norm(opponent);
+      if(existing.has(k) || seen.has(k)) duplicate = true; else seen.add(k);
+    }
+    out.push({
+      rowNum: i+1, teamRaw, team, date, time: time||'', opponent,
+      league: league.value||'', format: format.value||'', venue: venue.value||'Home', dress: dress.value||'Greys',
+      comments, problems, duplicate
+    });
+  }
+  if(!out.length) return { error: 'No fixtures found under the heading row.' };
+  return { rows: out };
+}
+
+function setImportMsg(text, isError){
+  const el = document.getElementById('importMsg');
+  el.style.color = isError ? 'var(--brick)' : 'var(--green-deep)';
+  el.textContent = text;
+}
+
+function renderImportPreview(){
+  const el = document.getElementById('importPreview');
+  if(!pendingImport){ el.innerHTML = ''; return; }
+  const rows = pendingImport;
+  const good = rows.filter(r=>!r.problems.length && !r.duplicate);
+  const bad = rows.filter(r=>r.problems.length);
+  const dups = rows.filter(r=>r.duplicate);
+  const fmtDate = (d)=>{ if(!d) return ''; const x = new Date(d+'T00:00:00'); return x.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}); };
+  let html = `<div class="small-note" style="margin-bottom:8px;font-size:13px;">
+    <b style="color:var(--green-deep);">${good.length} ready to add</b>
+    ${dups.length ? ` · ${dups.length} already exist${dups.length===1?'s':''} or ${dups.length===1?'is':'are'} repeated (will be skipped)` : ''}
+    ${bad.length ? ` · <b style="color:var(--brick);">${bad.length} with problems (will be skipped — fix them in the spreadsheet and upload again)</b>` : ''}
+  </div>`;
+  html += `<table class="grid-table"><thead><tr><th>Row</th><th>Team</th><th>Date</th><th>Time</th><th>Opposition</th><th>League</th><th>Format</th><th>H/A</th><th>Kit</th><th>Status</th></tr></thead><tbody>`;
+  rows.forEach(r=>{
+    const status = r.problems.length ? `<span style="color:var(--brick);">${r.problems.map(escapeHtml).join('<br>')}</span>`
+      : r.duplicate ? '<span style="color:var(--ink-soft);">Already exists</span>'
+      : '<span style="color:var(--green-mid);font-weight:600;">OK</span>';
+    const bg = r.problems.length ? 'background:#FBEDEA;' : r.duplicate ? 'background:#F3F1EA;color:var(--ink-soft);' : '';
+    html += `<tr style="${bg}"><td>${r.rowNum}</td><td>${escapeHtml(r.team?r.team.name:r.teamRaw)}</td><td>${fmtDate(r.date)}</td><td>${r.time}</td><td>${escapeHtml(r.opponent)}</td><td>${escapeHtml(r.league)}</td><td>${escapeHtml(r.format)}</td><td>${escapeHtml(r.venue)}</td><td>${escapeHtml(r.dress)}</td><td style="text-align:left;">${status}</td></tr>`;
+  });
+  html += `</tbody></table>`;
+  html += `<div class="row" style="margin-top:10px;">
+    ${good.length ? `<button class="btn btn-primary" id="confirmImportBtn" type="button">Add ${good.length} fixture${good.length!==1?'s':''}</button>` : ''}
+    <button class="btn btn-ghost" id="cancelImportBtn" type="button">Cancel</button>
+  </div>`;
+  el.innerHTML = html;
+  const confirmBtn = document.getElementById('confirmImportBtn');
+  if(confirmBtn) confirmBtn.addEventListener('click', ()=>confirmImport(confirmBtn));
+  document.getElementById('cancelImportBtn').addEventListener('click', ()=>{
+    pendingImport = null; renderImportPreview(); setImportMsg('');
+  });
+}
+
+document.getElementById('importFileInput').addEventListener('change', async (e)=>{
+  const file = e.target.files[0];
+  e.target.value = ''; // so the same file can be chosen again after fixing it
+  if(!file) return;
+  pendingImport = null; renderImportPreview();
+  setImportMsg('Reading ' + file.name + '…');
+  try{
+    const result = buildImportRows(await readSpreadsheetRows(file));
+    if(result.error){ setImportMsg(result.error, true); return; }
+    pendingImport = result.rows;
+    setImportMsg('Check the preview below, then click Add to save.');
+    renderImportPreview();
+  }catch(err){
+    console.error(err);
+    setImportMsg("Couldn't read that file. If it's an Excel file, try saving it as CSV and uploading that instead.", true);
+  }
+});
+
+async function confirmImport(btn){
+  const good = pendingImport.filter(r=>!r.problems.length && !r.duplicate);
+  btn.disabled = true;
+  setImportMsg('Saving a backup first…');
+  try{ await saveBackup('Automatic backup before spreadsheet upload'); }
+  catch(e){ setImportMsg("Couldn't save a safety backup, so nothing was added. Please try again.", true); btn.disabled = false; return; }
+  const before = state.fixtures.slice();
+  good.forEach(r=>{
+    state.fixtures.push({ id: uid(), teamId: r.team.id, date: r.date, time: r.time, opponent: r.opponent,
+      league: r.league, format: r.format, venue: r.venue, dress: r.dress, comments: r.comments });
+  });
+  if(!await saveShared('fixtures', state.fixtures)){
+    state.fixtures = before;
+    setImportMsg("Couldn't save the fixtures — the server didn't respond. Nothing was added; please try again.", true);
+    btn.disabled = false;
+    return;
+  }
+  pendingImport = null;
+  renderImportPreview();
+  renderAdminWeekFilter(); renderFixturesListAdmin(); renderFixtures(); renderGridTable(); renderWeekSelect(); renderBackupsList();
+  setImportMsg(`${good.length} fixture${good.length!==1?'s':''} added.`);
+}
+
+document.getElementById('downloadTemplateBtn').addEventListener('click', ()=>{
+  const t1 = state.teams[0] ? state.teams[0].name : 'East Herts B';
+  const t2 = state.teams[1] ? state.teams[1].name : t1;
+  const year = new Date().getFullYear() + (new Date().getMonth() >= 9 ? 1 : 0);
+  const csvCell = (v)=> /[",\n]/.test(v) ? '"' + v.replace(/"/g,'""') + '"' : v;
+  const lines = [
+    IMPORT_HEADERS,
+    [t1, `13/05/${year}`, '18:00', 'Riverside BC', 'East Herts', 'Mens Triples', 'Home', 'Greys', ''],
+    [t2, `15/05/${year}`, '14:00', 'Ware BC', 'Friendly', 'Mixed Triples', 'Away', 'Whites', 'Meet 30 mins early']
+  ].map(r=>r.map(csvCell).join(','));
+  const blob = new Blob(['﻿' + lines.join('\r\n') + '\r\n'], { type:'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'fixtures-template.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
 });
 
 function renderAdminPanel(){
   renderTeamsListAdmin();
   refreshAdminPlayerTeamOptions();
+  renderBackupsList();
 }
 
 // ---------- init ----------

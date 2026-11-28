@@ -1,4 +1,4 @@
-const { getTableClient, PARTITION_KEY } = require("../shared/tableClient");
+const { getTableClient, PARTITION_KEY, CHUNK_SIZE, MAX_VALUE_LENGTH } = require("../shared/tableClient");
 
 module.exports = async function (context, req) {
   const key = context.bindingData.key;
@@ -12,17 +12,30 @@ module.exports = async function (context, req) {
     context.res = { status: 400, body: { error: "Body must be { value: string }" } };
     return;
   }
+  if (value.length > MAX_VALUE_LENGTH) {
+    context.res = { status: 413, body: { error: "Value too large" } };
+    return;
+  }
+
+  // Azure Table Storage limits a single text property to 64 KB, so long values
+  // (e.g. a season's availability, or a backup) are split across value, value1,
+  // value2, ... and joined back together by kv-get.
+  const entity = { partitionKey: PARTITION_KEY, rowKey: key, value: value.slice(0, CHUNK_SIZE) };
+  let chunks = 1;
+  for (let i = CHUNK_SIZE; i < value.length; i += CHUNK_SIZE) {
+    entity["value" + chunks] = value.slice(i, i + CHUNK_SIZE);
+    chunks++;
+  }
+  entity.chunks = chunks;
 
   try {
     const client = await getTableClient();
-    await client.upsertEntity(
-      { partitionKey: PARTITION_KEY, rowKey: key, value },
-      "Replace"
-    );
+    // "Replace" removes any leftover chunks from a previous, longer value.
+    await client.upsertEntity(entity, "Replace");
     context.res = {
       status: 200,
       headers: { "Content-Type": "application/json" },
-      body: { key, value },
+      body: { key, ok: true },
     };
   } catch (e) {
     context.log.error(e);

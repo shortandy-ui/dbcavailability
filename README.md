@@ -102,7 +102,29 @@ Default admin passwords are `admin1pass` and `admin2pass` — change these
 immediately from the Admin tab once the site is live (Change your
 password), for both Administrator 1 and Administrator 2.
 
+## Backups
+
+The Admin tab has a **Backups** section. The newest 3 backups are kept
+(stored in the same `BowlsKV` table as `backup-0`, `backup-1`, `backup-2`
+plus a `backups-index` list). A backup is made automatically once a day
+when an admin signs in, and before every restore, spreadsheet upload and
+season reset. Restoring replaces teams, players, fixtures, availability and
+the club title — admin passwords are never changed by a restore.
+
+## Uploading fixtures from a spreadsheet
+
+Admin → **Upload fixtures from a spreadsheet** accepts `.xlsx`, `.xls` or
+`.csv`. Column headings: Team, Date, Time, Opposition, League, Format,
+Home/Away, Kit, Comments (only Team, Date and Opposition are required).
+A preview shows which rows will be added, which already exist, and which
+have problems, before anything is saved. "Download blank template" gives a
+ready-made CSV that opens in Excel.
+
 ## Notes
+
+- Large values (a full season's availability, or a backup) are split into
+  30,000-character pieces by the API, because Azure Table Storage limits a
+  single text field to 64 KB.
 
 - There's no user login for regular members — anyone with the link can
   mark anyone's availability, the same way a paper sign-up sheet works.

@@ -10,10 +10,14 @@ module.exports = async function (context, req) {
   try {
     const client = await getTableClient();
     const entity = await client.getEntity(PARTITION_KEY, key);
+    // Long values are stored in pieces (see kv-set); join them back together.
+    let value = entity.value || "";
+    const chunks = Number(entity.chunks) || 1;
+    for (let i = 1; i < chunks; i++) value += entity["value" + i] || "";
     context.res = {
       status: 200,
       headers: { "Content-Type": "application/json" },
-      body: { key, value: entity.value },
+      body: { key, value },
     };
   } catch (e) {
     if (e.statusCode === 404) {
