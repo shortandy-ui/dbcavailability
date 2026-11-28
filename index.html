@@ -457,7 +457,7 @@
             <select id="fxVenueSelect"><option>Home</option><option>Away</option><option>H&A</option><option>Other</option></select>
           </div>
           <div class="field"><span class="field-label">Kit</span>
-            <select id="fxDressSelect"><option>Greys</option><option>Whites</option></select>
+            <select id="fxDressSelect"><option>Greys</option><option>Whites</option><option>Club</option></select>
           </div>
         </div>
         <div class="row" style="margin-top:10px;">
@@ -1354,7 +1354,7 @@ function renderFixturesListAdmin(){
           </div>
           <div class="field"><span class="field-label">Kit</span>
             <select class="edit-dress">
-              ${["Greys","Whites"].map(o=>`<option ${o===f.dress?'selected':''}>${o}</option>`).join('')}
+              ${["Greys","Whites","Club"].map(o=>`<option ${o===f.dress?'selected':''}>${o}</option>`).join('')}
             </select>
           </div>
         </div>
@@ -1690,7 +1690,7 @@ async function restoreBackup(slot, btn){
 const LEAGUES = ["East Herts","Friendly","Mens County League","Ladies County League","L&D","NHWBA","SDMBL","WHBL","Ranson Cup","Gala","Other"];
 const FORMATS = ["Mens Triples","Mixed Triples","Ladies Triples","Mens Rinks","Mixed Rinks","Ladies Rinks","Open Triples","Open Rinks","Other"];
 const VENUES = ["Home","Away","H&A","Other"];
-const KITS = ["Greys","Whites"];
+const KITS = ["Greys","Whites","Club"];
 const IMPORT_HEADERS = ["Team","Date","Time","Opposition","League","Format","Home/Away","Kit","Comments"];
 let pendingImport = null; // rows ready to import after preview
 
@@ -1849,8 +1849,8 @@ function buildImportRows(rows){
     if(format.error) problems.push(`Format "${get(r,'format')}" isn't in the list`);
     const venue = matchOption(get(r,'venue'), VENUES, { h:'Home', a:'Away', ha:'H&A', 'h&a':'H&A' });
     if(venue.error) problems.push(`Home/Away "${get(r,'venue')}" not recognised`);
-    const dress = matchOption(get(r,'dress'), KITS, { grey:'Greys', greys:'Greys', white:'Whites', whites:'Whites' });
-    if(dress.error) problems.push(`Kit "${get(r,'dress')}" should be Greys or Whites`);
+    const dress = matchOption(get(r,'dress'), KITS, { grey:'Greys', greys:'Greys', white:'Whites', whites:'Whites', club:'Club', clubkit:'Club', c:'Club' });
+    if(dress.error) problems.push(`Kit "${get(r,'dress')}" should be Greys, Whites or Club`);
     const comments = String(get(r,'comments')).trim();
 
     let duplicate = false;
@@ -1937,7 +1937,7 @@ const clubVenue = (v)=>{
   if(n === 'h&a' || n === 'ha') return 'H&A';
   return '';
 };
-const clubKit = (v)=>{ const n = norm(v); return n === 'g' ? 'Greys' : n === 'w' ? 'Whites' : ''; };
+const clubKit = (v)=>{ const n = norm(v); return n === 'g' || n === 'greys' ? 'Greys' : n === 'w' || n === 'whites' ? 'Whites' : n === 'c' || n === 'club' ? 'Club' : ''; };
 
 function buildClubLayoutRows(rows, fileName){
   // Season year: from the file name (e.g. "2026 Fixtures…"), else from a month heading, else this year.
