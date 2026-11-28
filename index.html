@@ -1581,6 +1581,7 @@ async function restoreBackup(slot, btn){
     confirmRestoreSlot = null;
     selectedWeek = null; adminSelectedWeek = '';
     renderClubTitle(); renderWeekSelect(); renderFixtures(); renderAdminPanel();
+    await renderBackupsList();
     if(allOk) setBackupMsg('Backup from ' + formatBackupTime(backup.ts) + ' restored.');
     else setBackupMsg('Some data could not be saved during the restore. Please try restoring again.', true);
   }catch(e){
