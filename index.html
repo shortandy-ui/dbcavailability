@@ -1132,12 +1132,29 @@ function renderTeamsListAdmin(){
       row.style.flexDirection = 'column';
       row.style.alignItems = 'stretch';
       row.style.gap = '8px';
-      row.innerHTML = `<div class="small-note" style="color:var(--brick);">Delete "${escapeHtml(t.name)}" and all its players and fixtures? This cannot be undone.</div>`;
+      const nFx = state.fixtures.filter(f=>f.teamId===t.id).length;
+      const nPl = state.players.filter(p=>p.teamId===t.id).length;
+      const plural = (n, w)=> `${n} ${w}${n===1?'':'s'}`;
+      row.innerHTML = `<div class="small-note" style="color:var(--brick);font-size:13px;">
+        <b>Delete "${escapeHtml(t.name)}"?</b><br>
+        This will also delete <b>${plural(nFx,'fixture')}</b> and <b>${plural(nPl,'player')}</b> belonging to this team, and their availability.
+        A backup is saved first, so it can be undone from <b>Backups</b>.<br>
+        <span style="color:var(--ink);">Only want to change the team's name? Click Cancel and use <b>Rename</b> instead — that keeps everything.</span>
+      </div>
+      <div class="small-note" id="deleteTeamMsg" style="color:var(--brick);"></div>`;
       const btnRow = document.createElement('div');
       btnRow.className = 'row';
       const yesBtn = document.createElement('button');
       yesBtn.type = 'button'; yesBtn.className = 'btn btn-danger'; yesBtn.textContent = 'Yes, delete team';
       yesBtn.addEventListener('click', async ()=>{
+        yesBtn.disabled = true;
+        try{
+          await saveBackup(`Automatic backup before deleting team "${t.name}"`);
+        }catch(e){
+          document.getElementById('deleteTeamMsg').textContent = "Couldn't save a safety backup, so the team has NOT been deleted. Please try again.";
+          yesBtn.disabled = false;
+          return;
+        }
         state.teams = state.teams.filter(x=>x.id!==t.id);
         const removedPlayerIds = state.players.filter(p=>p.teamId===t.id).map(p=>p.id);
         state.players = state.players.filter(p=>p.teamId!==t.id);
